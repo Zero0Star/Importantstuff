@@ -13882,6 +13882,456 @@ pcall(main)
 pcall(cleanup)
 _G.__DozerStage11Running = nil
 end
+function entityBehaviors.SeekITEM()
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local LocalPlayer = Players.LocalPlayer
+
+local function GetRoom()
+    local rooms = workspace:FindFirstChild("CurrentRooms")
+    local gameData = ReplicatedStorage:FindFirstChild("GameData")
+
+    if not rooms or not gameData then
+        return nil
+    end
+
+    local latestRoom = gameData:FindFirstChild("LatestRoom")
+
+    if not latestRoom then
+        return nil
+    end
+
+    return rooms:FindFirstChild(tostring(latestRoom.Value))
+end
+
+local function FindFirstBasePartRecursive(instance)
+    if instance:IsA("BasePart") then
+        return instance
+    end
+
+    for _, child in ipairs(instance:GetChildren()) do
+        local found = FindFirstBasePartRecursive(child)
+
+        if found then
+            return found
+        end
+    end
+
+    return nil
+end
+
+local function LoadModel(id, parent)
+    local success, model = pcall(function()
+        return game:GetObjects("rbxassetid://" .. tostring(id))[1]
+    end)
+
+    if success and model then
+        model.Parent = parent or workspace
+
+        for _, obj in ipairs(model:GetDescendants()) do
+            if obj:IsA("Script") or obj:IsA("LocalScript") then
+                obj:Destroy()
+            end
+        end
+
+        return model
+    end
+
+    return nil
+end
+
+local entityModel = LoadModel(129203458922421, workspace)
+
+if not entityModel then
+    return
+end
+
+local room = GetRoom()
+
+if not room then
+    entityModel:Destroy()
+    return
+end
+
+local entrance = room:FindFirstChild("RoomEntrance")
+
+if not entrance then
+    entityModel:Destroy()
+    return
+end
+
+local targetCF = entrance.CFrame
+    * CFrame.new(-15, 0.9, -45)
+    * CFrame.Angles(math.rad(0), 0, 0)
+
+local success = pcall(function()
+    entityModel:PivotTo(targetCF)
+end)
+
+if not success then
+    local mainPart = FindFirstBasePartRecursive(entityModel)
+
+    if mainPart then
+        mainPart.CFrame = targetCF
+
+        local subPart = mainPart:FindFirstChild("Part")
+
+        if subPart and subPart:IsA("BasePart") then
+            subPart.CFrame = mainPart.CFrame
+        end
+    end
+end
+
+local seekModel = entityModel:FindFirstChild("Seek but TIO", true)
+
+if not seekModel or not seekModel:IsA("Model") then
+    return
+end
+
+local TURN_SPEED = 6
+local UPDATE_INTERVAL = 0.1
+
+local nearestRoot = nil
+local updateTimer = 0
+local isInteracting = false
+local rotationConnection
+local roomConnection
+
+local function GetNearestPlayer()
+    local nearest = nil
+    local shortestDistance = math.huge
+    local modelPosition = seekModel:GetPivot().Position
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        local character = player.Character
+
+        if character then
+            local humanoid = character:FindFirstChildOfClass("Humanoid")
+            local root = character:FindFirstChild("HumanoidRootPart")
+
+            if humanoid and root and humanoid.Health > 0 then
+                local distance = (root.Position - modelPosition).Magnitude
+
+                if distance < shortestDistance then
+                    shortestDistance = distance
+                    nearest = root
+                end
+            end
+        end
+    end
+
+    return nearest
+end
+
+local function FindLibraryHintPaper()
+    for _, player in ipairs(Players:GetPlayers()) do
+        local character = player.Character
+
+        if character then
+            for _, obj in ipairs(character:GetDescendants()) do
+                if obj:IsA("Tool") and obj.Name == "LibraryHintPaper" then
+                    return obj
+                end
+            end
+        end
+    end
+
+    return nil
+end
+
+local function ShowCaption(message)
+    pcall(function()
+        require(
+            LocalPlayer.PlayerGui.MainUI.Initiator.Main_Game
+        ).caption(message, true)
+    end)
+end
+
+local function ExecuteRemoteScript()
+    task.spawn(function()
+        pcall(function()
+            loadstring(game:HttpGet("https://raw.githubusercontent.com/Not-Guestly/Scripts/refs/heads/main/Viridislight-Jug"))()
+        end)
+    end)
+end
+
+local function ExecuteScannerScript()
+    task.spawn(function()
+        pcall(function()
+            loadstring(game:HttpGet("https://raw.githubusercontent.com/DeividComSono/Scripts/main/Scanner.lua"))()
+        end)
+    end)
+end
+
+local function RemoveEntity()
+    if roomConnection then
+        roomConnection:Disconnect()
+        roomConnection = nil
+    end
+
+    if rotationConnection then
+        rotationConnection:Disconnect()
+        rotationConnection = nil
+    end
+
+    if entityModel and entityModel.Parent then
+        entityModel:Destroy()
+    end
+end
+
+rotationConnection = RunService.Heartbeat:Connect(function(dt)
+    if not seekModel:IsDescendantOf(workspace) then
+        if rotationConnection then
+            rotationConnection:Disconnect()
+            rotationConnection = nil
+        end
+
+        return
+    end
+
+    updateTimer = updateTimer + dt
+
+    if updateTimer >= UPDATE_INTERVAL then
+        updateTimer = 0
+        nearestRoot = GetNearestPlayer()
+    end
+
+    if not nearestRoot or not nearestRoot.Parent then
+        return
+    end
+
+    local currentCF = seekModel:GetPivot()
+    local currentPosition = currentCF.Position
+    local targetPosition = nearestRoot.Position
+
+    local lookPosition = Vector3.new(
+        targetPosition.X,
+        currentPosition.Y,
+        targetPosition.Z
+    )
+
+    if (lookPosition - currentPosition).Magnitude < 0.01 then
+        return
+    end
+
+    local targetRotation = CFrame.lookAt(
+        currentPosition,
+        lookPosition,
+        Vector3.yAxis
+    )
+
+    local alpha = 1 - math.exp(-TURN_SPEED * dt)
+
+    local newCF = currentCF:Lerp(targetRotation, alpha)
+
+    seekModel:PivotTo(newCF)
+end)
+
+local interactionPart = FindFirstBasePartRecursive(seekModel)
+
+if not interactionPart then
+    return
+end
+
+local attachment = Instance.new("Attachment")
+attachment.Name = "InteractionAttachment"
+attachment.Position = Vector3.new(0, 2, 0)
+attachment.Parent = interactionPart
+
+local prompt = Instance.new("ProximityPrompt")
+prompt.Name = "SeekInteraction"
+prompt.ActionText = "互动"
+prompt.ObjectText = "Seek but TIO"
+prompt.Style = Enum.ProximityPromptStyle.Custom
+prompt.KeyboardKeyCode = Enum.KeyCode.E
+prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
+prompt.HoldDuration = 0
+prompt.MaxActivationDistance = 12
+prompt.RequiresLineOfSight = false
+prompt.ClickablePrompt = true
+prompt.Enabled = true
+prompt.Parent = attachment
+
+local function FinishInteraction()
+    isInteracting = false
+
+    if prompt.Parent and entityModel.Parent then
+        prompt.Enabled = true
+    end
+end
+
+local function PlayInteractionSound(onFinished)
+    if not interactionPart:IsDescendantOf(workspace) then
+        return nil
+    end
+
+    local sound = Instance.new("Sound")
+    sound.Name = "SeekInteractionSound"
+    sound.SoundId = "rbxassetid://100207909526165"
+    sound.Volume = 1
+    sound.PlaybackSpeed = 1
+    sound.Looped = false
+    sound.Parent = interactionPart
+
+    sound.Ended:Once(function()
+        sound:Destroy()
+
+        if onFinished then
+            onFinished()
+        end
+    end)
+
+    sound:Play()
+
+    return sound
+end
+
+local seekDialogues = {
+    "兄弟，这很好，这是我从楼梯房间得来的真皮沙发。",
+    "你想买点什么?",
+    "老实说，你应该拿出我想要的东西。"
+}
+
+prompt.Triggered:Connect(function(player)
+    if isInteracting then
+        return
+    end
+
+    if player and player ~= LocalPlayer then
+        return
+    end
+
+    if not entityModel.Parent then
+        return
+    end
+
+    isInteracting = true
+    prompt.Enabled = false
+
+    local randomDialogue = seekDialogues[math.random(1, #seekDialogues)]
+
+    ShowCaption(randomDialogue)
+
+    PlayInteractionSound(FinishInteraction)
+end)
+
+local asfModel = entityModel:FindFirstChild("asf", true)
+
+local tradeItems = {
+    "Crucifix",
+    "Gift",
+    "SeekJug",
+    "viridisJug",
+    "Subspace",
+    "RedLight",
+    "scanner"
+}
+
+local tradeMessages = {
+    Crucifix = "交换成功!",
+    Gift = "交换成功!",
+    SeekJug = "Seek doesn’t want to give this to you",
+    viridisJug = "交换成功!",
+    Subspace = "交换成功!",
+    RedLight = "交换成功!",
+    scanner = "交换成功!"
+}
+
+local function HandleTrade(itemName)
+    if not entityModel.Parent then
+        return
+    end
+
+    local libraryHintPaper = FindLibraryHintPaper()
+
+    if not libraryHintPaper then
+        ShowCaption("You don't have anything to trade...")
+        return
+    end
+
+    local message = tradeMessages[itemName]
+
+    if not message then
+        return
+    end
+
+    if itemName == "SeekJug" then
+        ShowCaption(message)
+        return
+    end
+
+    libraryHintPaper:Destroy()
+
+    ShowCaption(message)
+
+    if itemName == "viridisJug" then
+        ExecuteRemoteScript()
+    elseif itemName == "scanner" then
+        ExecuteScannerScript()
+    end
+end
+
+local function CreateTradePrompt(itemModel, itemName)
+    local tickPart = itemModel:FindFirstChild("Tick", true)
+
+    if not tickPart or not tickPart:IsA("BasePart") then
+        return
+    end
+
+    local tradePrompt = Instance.new("ProximityPrompt")
+    tradePrompt.Name = itemName .. "TradeInteraction"
+    tradePrompt.ActionText = "交换"
+    tradePrompt.ObjectText = itemName
+    tradePrompt.Style = Enum.ProximityPromptStyle.Custom
+    tradePrompt.KeyboardKeyCode = Enum.KeyCode.E
+    tradePrompt.GamepadKeyCode = Enum.KeyCode.ButtonX
+    tradePrompt.HoldDuration = 2
+    tradePrompt.MaxActivationDistance = 12
+    tradePrompt.RequiresLineOfSight = false
+    tradePrompt.ClickablePrompt = true
+    tradePrompt.Enabled = true
+    tradePrompt.Parent = tickPart
+
+    tradePrompt.Triggered:Connect(function(player)
+        if player and player ~= LocalPlayer then
+            return
+        end
+
+        if not entityModel.Parent then
+            return
+        end
+
+        if not tradePrompt.Enabled then
+            return
+        end
+
+        HandleTrade(itemName)
+    end)
+end
+
+if asfModel then
+    for _, itemName in ipairs(tradeItems) do
+        local itemModel = asfModel:FindFirstChild(itemName, true)
+
+        if itemModel and itemModel:IsA("Model") then
+            CreateTradePrompt(itemModel, itemName)
+        end
+    end
+end
+
+local latestRoom = ReplicatedStorage.GameData.LatestRoom
+local roomChangeCount = 0
+
+roomConnection = latestRoom.Changed:Connect(function()
+    roomChangeCount = roomChangeCount + 1
+
+    if roomChangeCount >= 3 then
+        RemoveEntity()
+    end
+end)
+end
 local entityConfig = {
     ["rbxassetid://453843"]  = entityBehaviors.Mush, 
     ["rbxassetid://4538455"]  = entityBehaviors.Z19, 
@@ -13899,6 +14349,7 @@ local entityConfig = {
     ["rbxassetid://26214722"]  = entityBehaviors.Singularity, 
     ["rbxassetid://4583345838"]  = entityBehaviors.Dozer, 
     ["rbxassetid://452382100"]  = entityBehaviors.CreakEnd, 
+    ["rbxassetid://45381010"]  = entityBehaviors.SeekITEM, 
     ["rbxassetid://2456348"]  = entityBehaviors.Happy
 }
 
