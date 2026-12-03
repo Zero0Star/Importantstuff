@@ -364,5 +364,5 @@ while not allFilesValid do
 end
 
 local hint = Instance.new("Hint", Workspace)
-hint.Text = "Loading... HardCoreSound V10.7.1 By HeavenNow & Number303 :)"
+hint.Text = "Loading... HardCoreSound V10.7.2 By HeavenNow & Number303 :)"
 Debris:AddItem(hint, 3)

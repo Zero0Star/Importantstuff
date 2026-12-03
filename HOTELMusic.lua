@@ -12,179 +12,165 @@ local Players = game:GetService("Players")
 Players.PlayerRemoving:Connect(function(player)
 end)
 
-local CurrentRooms = Workspace:FindFirstChild("CurrentRooms")
-local newSoundId = "rbxassetid://139882610901041"
-local normalSoundId = "rbxassetid://127290678441848"
-local drawerOpenSoundId = "rbxassetid://77821440186535"
-local drawerCloseSoundId = "rbxassetid://91806874450319"
-
-local processedInstances = {}
-
-local function markProcessed(instance)
-    processedInstances[instance] = true
-end
-
-local function isProcessed(instance)
-    return processedInstances[instance] ~= nil
-end
-
-local function fixDoorSound(doorModel)
-    local part = doorModel:FindFirstChild("Door") or doorModel:FindFirstChild("DoorNormal")
-    if not part then return end
-    local sound = part:FindFirstChild("Open")
-    if sound and sound:IsA("Sound") then
-        sound.SoundId = (doorModel.Name == "DoorNormal") and normalSoundId or newSoundId
-    end
-end
-
-local function fixDrawerSounds(mainPart)
-    if not mainPart then return end
-    local openSound = mainPart:FindFirstChild("Open")
-    local closeSound = mainPart:FindFirstChild("Close")
-    if openSound and openSound:IsA("Sound") then
-        openSound.SoundId = drawerOpenSoundId
-        openSound.Volume = 2
-    end
-    if closeSound and closeSound:IsA("Sound") then
-        closeSound.SoundId = drawerCloseSoundId
-        closeSound.Volume = 2
-    end
-end
-
-local function scanAssets(assets)
-    if not assets then return end
-    for _, thing in ipairs(assets:GetChildren()) do
-        if thing.Name == "Dresser" and thing:IsA("Model") then
-            for _, container in ipairs(thing:GetChildren()) do
-                if container.Name == "DrawerContainer" and container:IsA("Model") then
-                    local main = container:FindFirstChild("Main")
-                    if main and (main:IsA("MeshPart") or main:IsA("BasePart")) then
-                        fixDrawerSounds(main)
-                    end
-                end
-            end
-        end
-    end
-end
-
-local function deepScanAndFix(parent)
-    for _, child in ipairs(parent:GetChildren()) do
-        if child:IsA("Model") and (child.Name == "Door" or child.Name == "DoorNormal") then
-            local part = child:FindFirstChild("Door") or child:FindFirstChild("DoorNormal")
-            if part and not isProcessed(part) then
-                local sound = part:FindFirstChild("Open")
-                if sound and sound:IsA("Sound") then
-                    sound.SoundId = (child.Name == "DoorNormal") and normalSoundId or newSoundId
-                    markProcessed(part)
-                end
-            end
-        end
-        
-        if child.Name == "Assets" and child:IsA("Folder") then
-            for _, dresser in ipairs(child:GetChildren()) do
-                if dresser.Name == "Dresser" and dresser:IsA("Model") then
-                    for _, container in ipairs(dresser:GetChildren()) do
-                        if container.Name == "DrawerContainer" and container:IsA("Model") then
-                            local main = container:FindFirstChild("Main")
-                            if main and (main:IsA("MeshPart") or main:IsA("BasePart")) and not isProcessed(main) then
-                                local openSound = main:FindFirstChild("Open")
-                                local closeSound = main:FindFirstChild("Close")
-                                
-                                if openSound and openSound:IsA("Sound") then
-                                    openSound.SoundId = drawerOpenSoundId
-                                    openSound.Volume = 2
-                                end
-                                
-                                if closeSound and closeSound:IsA("Sound") then
-                                    closeSound.SoundId = drawerCloseSoundId
-                                    closeSound.Volume = 2
-                                end
-                                
-                                markProcessed(main)
-                            end
-                        end
-                    end
-                end
-            end
-        end
-        
-        deepScanAndFix(child)
-    end
-end
-
-local function setupRealtimeMonitoring(parent)
-    deepScanAndFix(parent)
-    
-    parent.DescendantAdded:Connect(function(descendant)
-        task.wait(0.1)
-        
-        if descendant:IsA("Model") and (descendant.Name == "Door" or descendant.Name == "DoorNormal") then
-            local part = descendant:FindFirstChild("Door") or descendant:FindFirstChild("DoorNormal")
-            if part and not isProcessed(part) then
-                local sound = part:FindFirstChild("Open")
-                if sound and sound:IsA("Sound") then
-                    sound.SoundId = (descendant.Name == "DoorNormal") and normalSoundId or newSoundId
-                    markProcessed(part)
-                end
-            end
-        end
-        
-        if (descendant.Name == "Main" and (descendant:IsA("MeshPart") or descendant:IsA("BasePart"))) and not isProcessed(descendant) then
-            local container = descendant.Parent
-            if container and container.Name == "DrawerContainer" and container:IsA("Model") then
-                local dresser = container.Parent
-                if dresser and dresser.Name == "Dresser" and dresser:IsA("Model") then
-                    local assets = dresser.Parent
-                    if assets and assets.Name == "Assets" and assets:IsA("Folder") then
-                        local openSound = descendant:FindFirstChild("Open")
-                        local closeSound = descendant:FindFirstChild("Close")
-                        
-                        if openSound and openSound:IsA("Sound") then
-                            openSound.SoundId = drawerOpenSoundId
-                            openSound.Volume = 2
-                        end
-                        
-                        if closeSound and closeSound:IsA("Sound") then
-                            closeSound.SoundId = drawerCloseSoundId
-                            closeSound.Volume = 2
-                        end
-                        
-                        markProcessed(descendant)
-                    end
-                end
-            end
-        end
-        
-        if descendant.Name == "Assets" and descendant:IsA("Folder") then
-            setupRealtimeMonitoring(descendant)
-        end
-    end)
-end
-
-if CurrentRooms then
-    for _, room in ipairs(CurrentRooms:GetChildren()) do
-        if room:IsA("Model") then
-            setupRealtimeMonitoring(room)
-        end
-    end
-    
-    CurrentRooms.ChildAdded:Connect(function(newRoom)
-        if newRoom:IsA("Model") then
-            setupRealtimeMonitoring(newRoom)
-        end
-    end)
-end
-
 task.spawn(function()
-    while true do
-        task.wait(60)
-        local newTable = {}
-        for instance, time in pairs(processedInstances) do
-            if instance and instance.Parent then
-                newTable[instance] = true
+    local Workspace = game:GetService("Workspace")
+    local SOUND_ID = "rbxassetid://97357579003831"
+    local RAIN_TEXTURE = "rbxassetid://4485122848"
+    local SKYBOX_COLOR = Color3.fromRGB(117, 98, 94)
+    local GLOBAL_KEY = "__WindowEffectModifier"
+
+    local TARGET_MODELS = {
+        Window = true,
+        Window_Tall = true,
+        CellarWindow = true,
+        Arch_Window = true,
+        GreenhouseCeilingWindow = true
+    }
+
+    local previous = _G[GLOBAL_KEY]
+
+    if typeof(previous) == "RBXScriptConnection" then
+        previous:Disconnect()
+    end
+
+    local function modifyRain(instance, speed)
+        instance.Texture = RAIN_TEXTURE
+        instance.Size = NumberSequence.new(0.4)
+        instance.Speed = NumberRange.new(speed, speed)
+        instance.Lifetime = NumberRange.new(20, 20)
+        instance.Rate = 10
+    end
+
+    local function modifySound(instance)
+        instance.SoundId = SOUND_ID
+        instance.Volume = 5
+    end
+
+    local function modifyRoom89(instance)
+        local isRain = instance:IsA("ParticleEmitter")
+            and instance.Name == "RainParticle"
+
+        local isSound = instance:IsA("Sound")
+            and instance.Name == "PlaySound"
+
+        if not isRain and not isSound then
+            return
+        end
+
+        local rainStuff = instance:FindFirstAncestor("RainStuff")
+
+        if not rainStuff then
+            return
+        end
+
+        local assets = rainStuff:FindFirstAncestor("Assets")
+
+        if not assets then
+            return
+        end
+
+        local room = assets:FindFirstAncestor("89")
+
+        if not room then
+            return
+        end
+
+        local currentRooms = Workspace:FindFirstChild("CurrentRooms")
+
+        if not currentRooms or room.Parent ~= currentRooms then
+            return
+        end
+
+        if isRain then
+            local rainParticles = instance:FindFirstAncestor("RainParticles")
+
+            if rainParticles
+                and rainParticles:IsDescendantOf(rainStuff) then
+
+                modifyRain(instance, 6)
             end
         end
-        processedInstances = newTable
+
+        if isSound then
+            local rainDrip = instance:FindFirstAncestor("RainDrip")
+            local rainRegion = instance:FindFirstAncestor("RainRegion")
+
+            if (rainDrip and rainDrip:IsDescendantOf(rainStuff))
+                or (rainRegion and rainRegion:IsDescendantOf(rainStuff)) then
+
+                modifySound(instance)
+            end
+        end
+    end
+
+    local function modifyWindowObject(instance)
+        local ancestor = instance.Parent
+        local window
+        local glass
+        local particles
+
+        while ancestor and ancestor ~= Workspace do
+            if ancestor:IsA("Model") and TARGET_MODELS[ancestor.Name] then
+                window = ancestor
+                break
+            end
+
+            local name = string.lower(ancestor.Name)
+
+            if name == "glass" then
+                glass = ancestor
+            elseif name == "particles" then
+                particles = ancestor
+            end
+
+            ancestor = ancestor.Parent
+        end
+
+        if not window then
+            return
+        end
+
+        if instance:IsA("MeshPart")
+            and string.lower(instance.Name) == "skybox" then
+
+            instance.Color = SKYBOX_COLOR
+        end
+
+        if glass then
+            if instance:IsA("ParticleEmitter") then
+                instance.Texture = ""
+                instance:Clear()
+
+            elseif instance:IsA("Sound")
+                and instance.Name == "PlaySound" then
+
+                modifySound(instance)
+            end
+        end
+
+        if particles then
+            if instance:IsA("ParticleEmitter")
+                and instance.Name == "RainParticle" then
+
+                modifyRain(instance, 2)
+
+            elseif instance:IsA("Sound")
+                and instance.Name == "PlaySound" then
+
+                modifySound(instance)
+            end
+        end
+    end
+
+    local function safeModify(instance)
+        pcall(modifyWindowObject, instance)
+        pcall(modifyRoom89, instance)
+    end
+
+    _G[GLOBAL_KEY] = Workspace.DescendantAdded:Connect(safeModify)
+
+    for _, descendant in ipairs(Workspace:GetDescendants()) do
+        safeModify(descendant)
     end
 end)
 
@@ -868,7 +854,6 @@ task.spawn(function()
         end)
     end)
 end)
-Players.PlayerAdded:Connect(UpdateUI)
 local hint = Instance.new("Hint", Workspace)
-hint.Text = "LoadingMusic... Doors HardCore V10.7.1 By Mr.key & HeavenNow & Number303 :)"
+hint.Text = "LoadingMusic... Doors HardCore V10.7.2 By Mr.key & HeavenNow & Number303 :)"
 game.Debris:AddItem(hint, 3)

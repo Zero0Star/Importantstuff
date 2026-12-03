@@ -17365,5 +17365,5 @@ for _, entity in pairs(workspace:GetChildren()) do
 end
 
 local hint = Instance.new("Hint", Workspace)
-hint.Text = "LoadingFour... Doors HardCore V10.7.0 By Mr.key & HeavenNow & Number303 :)"
+hint.Text = "LoadingFour... Doors HardCore V10.7.2 By Mr.key & HeavenNow & Number303 :)"
 game.Debris:AddItem(hint, 2)

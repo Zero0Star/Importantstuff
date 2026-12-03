@@ -4888,427 +4888,638 @@ spawnA60()
 end
 
 function entityBehaviors.XBramble()
-local targetModel = workspace:WaitForChild("LiveEntityBramble", 5)
-if not targetModel then
-    return
-end
 
-local ModelID = 87341133560380
-
-local success, modelData = pcall(function()
-    return game:GetObjects("rbxassetid://" .. ModelID)
-end)
-
-if not success or #modelData == 0 then
-    return
-end
-
-local NewModel = modelData[1]:Clone()
-NewModel.Parent = workspace
-NewModel.Name = "LiveEntityBramble1"
-
-for _, part in ipairs(NewModel:GetDescendants()) do
-    if part:IsA("BasePart") or part:IsA("MeshPart") or part:IsA("Part") then
-        part.Transparency = 0
-        part.CanCollide = true
-    end
-end
-
-local partsToCopy = {
-    "RightArm",
-    "LeftArm", 
-    "Head"
-}
-
-local copiedParts = {}
-
-for _, partName in ipairs(partsToCopy) do
-    
-    local sourcePart = NewModel:FindFirstChild(partName, true)
-    
-    if sourcePart then
-
-        if sourcePart:IsA("Model") then
-            for _, child in ipairs(sourcePart:GetDescendants()) do
-                if child:IsA("BasePart") or child:IsA("MeshPart") then
-                end
-            end
-        end
-
-        local clonedPart = sourcePart:Clone()
-        clonedPart.Parent = targetModel
-
-        local existingPart = targetModel:FindFirstChild(partName)
-        if existingPart then
-            clonedPart.Name = partName .. "_New"
-        else
-            clonedPart.Name = partName
-        end
-
-        if clonedPart:IsA("BasePart") or clonedPart:IsA("MeshPart") then
-            clonedPart.Transparency = 0
-            clonedPart.CanCollide = true
-        end
-        
-        table.insert(copiedParts, clonedPart)
-
-    else
-        for _, child in ipairs(NewModel:GetChildren()) do
-
-        end
-    end
-end
-
-local originalHead = targetModel:FindFirstChild("Head")
-if originalHead then
-    if originalHead:IsA("BasePart") or originalHead:IsA("MeshPart") then
-        originalHead.Transparency = 1
-        originalHead.CanCollide = false
-
-    elseif originalHead:IsA("Model") then
-        for _, part in ipairs(originalHead:GetDescendants()) do
-            if part:IsA("BasePart") or part:IsA("MeshPart") then
-                part.Transparency = 1
-                part.CanCollide = false
-            end
-        end
-
-    end
-else
-
-end
-
+local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
-local followConnection
-followConnection = RunService.Heartbeat:Connect(function()
-    if not targetModel or not targetModel.Parent or not NewModel or not NewModel.Parent then
-        if followConnection then
-            followConnection:Disconnect()
-        end
+
+local MAIN_MODEL_ID = "rbxassetid://113420940496820"
+local OFFSET_MODEL_ID = "rbxassetid://120637411744083"
+
+local TARGET_NAME = "LiveEntityBramble"
+local MODEL_NAME = "BurntBle"
+local OFFSET_MODEL_NAME = "BurntBle_Offset"
+local GLOBAL_KEY = "__DOORS_Bramble_OneShot"
+
+local OFFSET_BACK = 1
+local OFFSET_UP = 1
+local SOUND_INTERVAL = 30
+local ANIMATION_INTERVAL = 0.1
+local PLAY_OFFSET_AUDIO = false
+
+local used = false
+local finished = false
+local original
+local discoveryConnection
+local connections = {}
+local replacements = {}
+local hiddenProperties = {}
+
+local function connect(signal, callback)
+    local connection = signal:Connect(callback)
+    table.insert(connections, connection)
+    return connection
+end
+
+local function finish(reason)
+    if finished then
         return
     end
 
-    local mainPartTarget = targetModel.PrimaryPart or targetModel:FindFirstChild("HumanoidRootPart") or 
-                           targetModel:FindFirstChild("Torso") or targetModel:FindFirstChildWhichIsA("BasePart")
-    
-    local mainPartNew = NewModel.PrimaryPart or NewModel:FindFirstChild("HumanoidRootPart") or 
-                       NewModel:FindFirstChild("Torso") or NewModel:FindFirstChildWhichIsA("BasePart")
-    
-    if mainPartTarget and mainPartNew then
+    finished = true
 
-        mainPartNew.CFrame = mainPartTarget.CFrame
+    if discoveryConnection then
+        discoveryConnection:Disconnect()
+        discoveryConnection = nil
     end
-end)
 
-task.wait(1)
-
-for _, part in ipairs(NewModel:GetDescendants()) do
-    if part:IsA("BasePart") or part:IsA("MeshPart") or part:IsA("Part") then
-        part.Transparency = 1
-        part.CanCollide = false
-    end
-end
-
-local model = workspace.LiveEntityBramble
-local rightArm = model:FindFirstChild("RightArm", true)
-local darkGrayColor = Color3.fromRGB(36, 36, 36) 
-
-if rightArm then
-    for _, part in ipairs(rightArm:GetDescendants()) do
-        if part:IsA("BasePart") or part:IsA("MeshPart") then
-            part.Color = darkGrayColor
+    for _, connection in ipairs(connections) do
+        if connection.Connected then
+            connection:Disconnect()
         end
     end
-end
-wait(1)
-local model = workspace.LiveEntityBramble
-local LeftLeg = model:FindFirstChild("LeftLeg", true)
-local darkGrayColor = Color3.fromRGB(36, 36, 36) 
 
-if LeftLeg then
-    for _, part in ipairs(LeftLeg:GetDescendants()) do
-        if part:IsA("BasePart") or part:IsA("MeshPart") then
-            part.Color = darkGrayColor
+    for _, data in ipairs(replacements) do
+        if data.Model then
+            pcall(function()
+                data.Model:Destroy()
+            end)
         end
     end
-end
-wait(1)
-local model = workspace.LiveEntityBramble
-local RightLeg = model:FindFirstChild("RightLeg", true)
-local darkGrayColor = Color3.fromRGB(14, 14, 14) 
 
-if RightLeg then
-    for _, part in ipairs(RightLeg:GetDescendants()) do
-        if part:IsA("BasePart") or part:IsA("MeshPart") then
-            part.Color = darkGrayColor
-        end
-    end
-end
-wait(0.5)
-local model = workspace.LiveEntityBramble
-local Torso = model:FindFirstChild("Torso", true)
-local darkGrayColor = Color3.fromRGB(14, 14, 14) 
-
-if Torso then
-    for _, part in ipairs(Torso:GetDescendants()) do
-        if part:IsA("BasePart") or part:IsA("MeshPart") then
-            part.Color = darkGrayColor
-        end
-    end
-end
-wait(0.5)
-local model = workspace.LiveEntityBramble
-local LeftArm = model:FindFirstChild("LeftArm", true)
-local darkGrayColor = Color3.fromRGB(14, 14, 14) 
-
-if LeftArm then
-    for _, part in ipairs(LeftArm:GetDescendants()) do
-        if part:IsA("BasePart") or part:IsA("MeshPart") then
-            part.Color = darkGrayColor
-        end
-    end
-end
-
-local targetModel = workspace:WaitForChild("LiveEntityBramble", 5)
-if not targetModel then
-    return
-end
-
-local targetColor = Color3.fromRGB(160, 0, 0)
-
-local pointLights = {}
-local changedLights = 0
-
-for _, light in ipairs(targetModel:GetDescendants()) do
-    if light:IsA("PointLight") then
-        table.insert(pointLights, {
-            instance = light,
-            originalColor = light.Color, 
-            originalBrightness = light.Brightness,
-            originalRange = light.Range
-        })
-    end
-end
-
-if #pointLights == 0 then
-
-    local lightTypes = {}
-    for _, child in ipairs(targetModel:GetDescendants()) do
-        if child:IsA("Light") then
-            local typeName = child.ClassName
-            if not lightTypes[typeName] then
-                lightTypes[typeName] = true
-                print("  - " .. typeName)
+    for instance, properties in pairs(hiddenProperties) do
+        if instance.Parent then
+            for property, value in pairs(properties) do
+                pcall(function()
+                    instance[property] = value
+                end)
             end
         end
     end
-    return
+
+    table.clear(connections)
+    table.clear(replacements)
+    table.clear(hiddenProperties)
 end
 
-for _, data in ipairs(pointLights) do
-    local light = data.instance
+local previous = _G[GLOBAL_KEY]
 
-    light.Color = targetColor
-
-    light.Brightness = 5
-    light.Range = 10      
-    changedLights = changedLights + 1
-
-    local newR = math.floor(light.Color.R * 255)
-    local newG = math.floor(light.Color.G * 255)
-    local newB = math.floor(light.Color.B * 255)
-    
-    local oldR = math.floor(data.originalColor.R * 255)
-    local oldG = math.floor(data.originalColor.G * 255)
-    local oldB = math.floor(data.originalColor.B * 255)
-    
+if type(previous) == "table"
+    and type(previous.Stop) == "function" then
+    pcall(previous.Stop)
 end
 
-task.wait(0.5)
-
-local correctCount = 0
-local incorrectCount = 0
-
-for _, data in ipairs(pointLights) do
-    local light = data.instance
-    local r = math.floor(light.Color.R * 255)
-    local g = math.floor(light.Color.G * 255)
-    local b = math.floor(light.Color.B * 255)
-    
-    if r == 160 and g == 0 and b == 0 then
-        correctCount = correctCount + 1
-    else
-        incorrectCount = incorrectCount + 1
-    end
-end
-local targetModel = workspace:WaitForChild("LiveEntityBramble", 5)
-if not targetModel then
-
-    return
-end
-local targetColor = Color3.fromRGB(255, 0, 0)
-
-local particlePaths = {
-    "Head.LanternNeon.Attachment.CenterAttach.CenterAttach",
-    "Head.UpperHead.Glass.FliesParticles"
+_G[GLOBAL_KEY] = {
+    Stop = finish
 }
 
-local changedParticles = 0
+local function getRoot(model)
+    for _, name in ipairs({
+        "Root",
+        "HumanoidRootPart",
+        "RootPart"
+    }) do
+        local root = model:FindFirstChild(name, true)
 
-for _, path in ipairs(particlePaths) do
-
-    local parts = {}
-    for part in path:gmatch("([^.]+)") do
-        table.insert(parts, part)
+        if root and root:IsA("BasePart") then
+            return root
+        end
     end
 
-    local current = targetModel
-    local found = true
-    
-    for i, partName in ipairs(parts) do
-        current = current:FindFirstChild(partName)
-        if not current then
-   
-            found = false
+    return model.PrimaryPart
+end
+
+local function getSourceAnimator(model)
+    local controller = model:FindFirstChildWhichIsA(
+        "AnimationController",
+        true
+    )
+
+    if controller then
+        return controller:FindFirstChildOfClass("Animator")
+    end
+
+    return nil
+end
+
+local function setHiddenProperty(instance, property, value)
+    if not hiddenProperties[instance] then
+        hiddenProperties[instance] = {}
+    end
+
+    local properties = hiddenProperties[instance]
+
+    if properties[property] == nil then
+        properties[property] = instance[property]
+    end
+
+    instance[property] = value
+end
+
+local function hideOriginalVisual(instance)
+    if instance:IsA("BasePart") then
+        setHiddenProperty(instance, "Transparency", 1)
+
+    elseif instance:IsA("Decal")
+        or instance:IsA("Texture") then
+
+        setHiddenProperty(instance, "Transparency", 1)
+
+    elseif instance:IsA("PointLight")
+        or instance:IsA("SpotLight")
+        or instance:IsA("SurfaceLight") then
+
+        setHiddenProperty(instance, "Enabled", false)
+
+    elseif instance:IsA("ParticleEmitter")
+        or instance:IsA("Trail")
+        or instance:IsA("Beam")
+        or instance:IsA("Highlight")
+        or instance:IsA("BillboardGui")
+        or instance:IsA("SurfaceGui") then
+
+        setHiddenProperty(instance, "Enabled", false)
+    end
+end
+
+local function disableCollision(instance)
+    if instance:IsA("BasePart") then
+        instance.CanCollide = false
+        instance.CanTouch = false
+        instance.CanQuery = false
+    end
+end
+
+local function getAnimationId(track)
+    local animation = track.Animation
+    return animation and animation.AnimationId or ""
+end
+
+local function getSourceTracks(animator)
+    local tracks = {}
+
+    for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+        local id = getAnimationId(track)
+
+        if id ~= "" then
+            tracks[id] = track
+        end
+    end
+
+    return tracks
+end
+
+local function syncAnimation(sourceTracks, data)
+    local targetAnimator = data.Animator
+    local animationCache = data.AnimationCache
+    local targetById = {}
+
+    for _, track in ipairs(targetAnimator:GetPlayingAnimationTracks()) do
+        local id = getAnimationId(track)
+
+        if id ~= "" then
+            targetById[id] = track
+        end
+
+        if id == "" or not sourceTracks[id] then
+            track:Stop(0.3)
+        end
+    end
+
+    for id, sourceTrack in pairs(sourceTracks) do
+        local targetTrack = targetById[id] or animationCache[id]
+
+        if not targetTrack then
+            local ok, result = pcall(function()
+                return targetAnimator:LoadAnimation(
+                    sourceTrack.Animation
+                )
+            end)
+
+            if ok and result then
+                targetTrack = result
+                animationCache[id] = result
+            end
+        end
+
+        if targetTrack then
+            targetTrack.Priority = sourceTrack.Priority
+            targetTrack.Looped = sourceTrack.Looped
+
+            if not targetTrack.IsPlaying then
+                targetTrack:Play(
+                    0.3,
+                    sourceTrack.WeightTarget,
+                    sourceTrack.Speed
+                )
+            end
+
+            targetTrack:AdjustSpeed(sourceTrack.Speed)
+            targetTrack:AdjustWeight(
+                sourceTrack.WeightTarget,
+                0.3
+            )
+
+            if math.abs(
+                targetTrack.TimePosition - sourceTrack.TimePosition
+            ) > 0.05 then
+
+                targetTrack.TimePosition = sourceTrack.TimePosition
+            end
+        end
+    end
+end
+
+local function getModelCFrame(sourceRoot, isOffset)
+    if not isOffset then
+        return sourceRoot.CFrame
+    end
+
+    return sourceRoot.CFrame
+        * CFrame.new(0, 0, OFFSET_BACK)
+        + Vector3.new(0, OFFSET_UP, 0)
+end
+
+local function loadModel(assetId, modelName)
+    local ok, objects = pcall(function()
+        return game:GetObjects(assetId)
+    end)
+
+    if not ok or type(objects) ~= "table" then
+        error(modelName .. " asset loading failed")
+    end
+
+    local model = objects[1]
+
+    if not model or not model:IsA("Model") then
+        for _, object in ipairs(objects) do
+            object:Destroy()
+        end
+
+        error(modelName .. " is not a valid Model")
+    end
+
+    for index = 2, #objects do
+        objects[index]:Destroy()
+    end
+
+    if finished then
+        model:Destroy()
+        return nil
+    end
+
+    return model
+end
+
+local function registerModel(model, name, isOffset)
+    model.Name = name
+
+    local data = {
+        Model = model,
+        Root = nil,
+        Animator = nil,
+        IsOffset = isOffset,
+        AnimationCache = {}
+    }
+
+    table.insert(replacements, data)
+
+    return data
+end
+
+local function prepareModel(data, sourceRoot, parent)
+    local model = data.Model
+
+    for _, descendant in ipairs(model:GetDescendants()) do
+        if descendant:IsA("Humanoid") then
+            descendant:Destroy()
+        end
+    end
+
+    for _, name in ipairs({
+        "Blood",
+        "Blood2",
+        "Animations"
+    }) do
+        local child = model:FindFirstChild(name)
+
+        if child then
+            child:Destroy()
+        end
+    end
+
+    local root = getRoot(model)
+
+    if not root then
+        error(model.Name .. " Root not found")
+    end
+
+    local controller = model:FindFirstChildWhichIsA(
+        "AnimationController",
+        true
+    )
+
+    if not controller then
+        controller = Instance.new("AnimationController")
+        controller.Name = "AnimationController"
+        controller.Parent = model
+    end
+
+    local animator = controller:FindFirstChildOfClass("Animator")
+
+    if not animator then
+        animator = Instance.new("Animator")
+        animator.Parent = controller
+    end
+
+    root.Anchored = true
+
+    for _, descendant in ipairs(model:GetDescendants()) do
+        disableCollision(descendant)
+    end
+
+    connect(model.DescendantAdded, disableCollision)
+
+    data.Root = root
+    data.Animator = animator
+
+    root.CFrame = getModelCFrame(
+        sourceRoot,
+        data.IsOffset
+    )
+
+    model.Parent = parent
+
+    connect(model.AncestryChanged, function()
+        if not finished
+            and not model:IsDescendantOf(Workspace) then
+
+            finish(model.Name .. " removed")
+        end
+    end)
+end
+
+local function playModelSound(data, soundName)
+    if finished or not data.Model.Parent then
+        return
+    end
+
+    local head = data.Model:FindFirstChild("Head", true)
+
+    if not head then
+        return
+    end
+
+    local sound = head:FindFirstChild(soundName, true)
+
+    if not sound or not sound:IsA("Sound") then
+        return
+    end
+
+    pcall(function()
+        sound:Stop()
+        sound.TimePosition = 0
+        sound:Play()
+    end)
+end
+
+local function startSoundLoop()
+    task.spawn(function()
+        local soundNames = {
+            "ClickLOL",
+            "ClickLow"
+        }
+
+        local index = 1
+
+        while not finished do
+            task.wait(SOUND_INTERVAL)
+
+            if finished then
+                break
+            end
+
+            if not original
+                or not original:IsDescendantOf(Workspace) then
+
+                finish("Original Bramble disappeared")
+                break
+            end
+
+            local soundName = soundNames[index]
+
+            for _, data in ipairs(replacements) do
+                if not data.IsOffset or PLAY_OFFSET_AUDIO then
+                    playModelSound(data, soundName)
+                end
+            end
+
+            index = index % #soundNames + 1
+        end
+    end)
+end
+
+local function applyOnce(figure)
+    local sourceRoot
+    local sourceAnimator
+    local deadline = os.clock() + 8
+
+    repeat
+        if finished or not figure:IsDescendantOf(Workspace) then
+            return
+        end
+
+        sourceRoot = getRoot(figure)
+        sourceAnimator = getSourceAnimator(figure)
+
+        if sourceRoot and sourceAnimator then
             break
         end
+
+        task.wait(0.1)
+    until os.clock() >= deadline
+
+    if not sourceRoot then
+        error("Original Bramble Root not found")
     end
-    
-    if found and current:IsA("ParticleEmitter") then
 
-        local originalColor = nil
-        if current.Color and current.Color.Keypoints and #current.Color.Keypoints > 0 then
-            originalColor = current.Color.Keypoints[1].Value
+    if not sourceAnimator then
+        error("Original Bramble Animator not found")
+    end
+
+    local mainModel = loadModel(
+        MAIN_MODEL_ID,
+        MODEL_NAME
+    )
+
+    if finished or not mainModel then
+        return
+    end
+
+    local mainData = registerModel(
+        mainModel,
+        MODEL_NAME,
+        false
+    )
+
+    local offsetModel = loadModel(
+        OFFSET_MODEL_ID,
+        OFFSET_MODEL_NAME
+    )
+
+    if finished or not offsetModel then
+        return
+    end
+
+    local offsetData = registerModel(
+        offsetModel,
+        OFFSET_MODEL_NAME,
+        true
+    )
+
+    if finished or not figure:IsDescendantOf(Workspace) then
+        finish("Original model disappeared")
+        return
+    end
+
+    prepareModel(
+        mainData,
+        sourceRoot,
+        figure.Parent
+    )
+
+    prepareModel(
+        offsetData,
+        sourceRoot,
+        figure.Parent
+    )
+
+    for _, descendant in ipairs(figure:GetDescendants()) do
+        hideOriginalVisual(descendant)
+    end
+
+    connect(figure.DescendantAdded, hideOriginalVisual)
+
+    local elapsed = ANIMATION_INTERVAL
+
+    connect(RunService.Heartbeat, function(dt)
+        if finished then
+            return
         end
 
-        local redColorSequence = ColorSequence.new(targetColor)
-        current.Color = redColorSequence
-
-        current.Lifetime = NumberRange.new(1, 2)
-        current.Rate = 50
-        current.Speed = NumberRange.new(5, 10)
-
-        current.Size = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0.1),
-            NumberSequenceKeypoint.new(0.5, 0.3),
-            NumberSequenceKeypoint.new(1, 0)
-        })
-
-        current.Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0.2),
-            NumberSequenceKeypoint.new(0.5, 0.1),
-            NumberSequenceKeypoint.new(1, 1)
-        })
-        
-        changedParticles = changedParticles + 1
-
-        if originalColor then
-            local oldR = math.floor(originalColor.R * 255)
-            local oldG = math.floor(originalColor.G * 255)
-            local oldB = math.floor(originalColor.B * 255)
+        if not figure:IsDescendantOf(Workspace) then
+            finish("LiveEntityBramble left Workspace")
+            return
         end
-        
-    elseif found then
 
-        for _, particle in ipairs(current:GetDescendants()) do
-            if particle:IsA("ParticleEmitter") then
+        if not sourceRoot.Parent or not sourceAnimator.Parent then
+            finish("Original Root or Animator disappeared")
+            return
+        end
 
-                particle.Color = ColorSequence.new(targetColor)
-                particle.Rate = 50
-                
-                changedParticles = changedParticles + 1
+        for _, data in ipairs(replacements) do
+            if not data.Model:IsDescendantOf(Workspace)
+                or not data.Root.Parent
+                or not data.Animator.Parent then
 
+                finish(data.Model.Name .. " is no longer valid")
+                return
             end
+
+            data.Root.CFrame = getModelCFrame(
+                sourceRoot,
+                data.IsOffset
+            )
         end
-    end
-end
 
-local model = workspace:WaitForChild("LiveEntityBramble")
-local targetColor = Color3.fromRGB(255, 0, 0)
+        elapsed = elapsed + dt
 
-local function findAndModifyParticle(path)
-    local parts = path:split("-")
-    local current = model
-    
-    for _, partName in ipairs(parts) do
-        current = current:FindFirstChild(partName)
-        if not current then return false end
-    end
-    
-    if current and current:IsA("ParticleEmitter") then
-        current.Color = ColorSequence.new(targetColor)
-        return true
-    end
-    
-    return false
-end
-
-findAndModifyParticle("Head-LanternNeon-Attachment-CenterAttach-LightCenterParticle")
-
-local model = workspace:WaitForChild("LiveEntityBramble")
-local lowerHead = model:FindFirstChild("LowerHead", true)
-if lowerHead then
-    if lowerHead:IsA("BasePart") or lowerHead:IsA("MeshPart") then
-        lowerHead.Transparency = 1
-    end
-    for _, part in ipairs(lowerHead:GetDescendants()) do
-        if part:IsA("BasePart") or part:IsA("MeshPart") then
-            part.Transparency = 1
+        if elapsed < ANIMATION_INTERVAL then
+            return
         end
-    end
-end
 
-local model = workspace:WaitForChild("LiveEntityBramble")
-local head = model:FindFirstChild("Head", true)
+        elapsed = elapsed % ANIMATION_INTERVAL
 
-if head then
+        for instance, properties in pairs(hiddenProperties) do
+            if instance.Parent then
+                if properties.Transparency ~= nil
+                    and instance.Transparency ~= 1 then
 
-    local tongue = head:FindFirstChild("Tongue", true)
-    if tongue then
-        if tongue:IsA("BasePart") or tongue:IsA("MeshPart") then
-            tongue.Color = Color3.fromRGB(0, 0, 0)
-        elseif tongue:IsA("Model") then
-            for _, part in ipairs(tongue:GetDescendants()) do
-                if part:IsA("BasePart") or part:IsA("MeshPart") then
-                    part.Color = Color3.fromRGB(0, 0, 0)
+                    instance.Transparency = 1
+                end
+
+                if properties.Enabled ~= nil
+                    and instance.Enabled then
+
+                    instance.Enabled = false
                 end
             end
         end
-    end
 
-    local lanternNeon = head:FindFirstChild("LanternNeon", true)
-    if lanternNeon then
-        if lanternNeon:IsA("BasePart") or lanternNeon:IsA("MeshPart") then
-            lanternNeon.Color = Color3.fromRGB(168, 0, 0)
-        elseif lanternNeon:IsA("Model") then
-            for _, part in ipairs(lanternNeon:GetDescendants()) do
-                if part:IsA("BasePart") or part:IsA("MeshPart") then
-                    part.Color = Color3.fromRGB(168, 0, 0)
-                end
-            end
+        local sourceTracks = getSourceTracks(sourceAnimator)
+
+        for _, data in ipairs(replacements) do
+            pcall(
+                syncAnimation,
+                sourceTracks,
+                data
+            )
         end
-    end
-end
-
-local model = workspace:WaitForChild("LiveEntityBramble")
-local head = model:FindFirstChild("Head", true)
-local lowerHead = head and head:FindFirstChild("LowerHead", true)
-
-if lowerHead then
-    local newModel = game:GetObjects("rbxassetid://77857688443174")[1]:Clone()
-    newModel.Parent = lowerHead
-    newModel.Name = "PART"
-end
-wait(1)
-local PART = workspace.LiveEntityBramble.Head.LowerHead.PART
-local target = workspace.LiveEntityBramble:FindFirstChild("Head", true):FindFirstChild("LowerHead", true)
-local RunService = game:GetService("RunService")
-
-if PART and target then
-    local targetPart = target:IsA("BasePart") and target or target:FindFirstChildWhichIsA("BasePart")
-    RunService.Heartbeat:Connect(function()
-        PART.CFrame = targetPart.CFrame
     end)
+
+    startSoundLoop()
+end
+
+local function selectBramble(instance)
+    if used or finished then
+        return
+    end
+
+    if not instance:IsA("Model")
+        or instance.Name ~= TARGET_NAME then
+        return
+    end
+
+    if not instance:IsDescendantOf(Workspace) then
+        return
+    end
+
+    used = true
+    original = instance
+
+    if discoveryConnection then
+        discoveryConnection:Disconnect()
+        discoveryConnection = nil
+    end
+
+    connect(instance.Destroying, function()
+        finish("LiveEntityBramble destroyed")
+    end)
+
+    connect(instance.AncestryChanged, function()
+        if not instance:IsDescendantOf(Workspace) then
+            finish("LiveEntityBramble removed")
+        end
+    end)
+
+    task.spawn(function()
+        local ok = pcall(applyOnce, instance)
+
+        if not ok then
+            finish("Initialization error")
+        end
+    end)
+end
+
+discoveryConnection = Workspace.DescendantAdded:Connect(
+    selectBramble
+)
+
+for _, descendant in ipairs(Workspace:GetDescendants()) do
+    if used or finished then
+        break
+    end
+
+    selectBramble(descendant)
 end
 end
 
@@ -15800,5 +16011,5 @@ for _, entity in pairs(workspace:GetChildren()) do
 end
 -------
 local hint = Instance.new("Hint", Workspace)
-hint.Text = "Loading... Doors HardCore V10.7.1 By HeavenNow & Number303 :)"
+hint.Text = "Loading... Doors HardCore V10.7.2 By HeavenNow & Number303 :)"
 game.Debris:AddItem(hint, 3)

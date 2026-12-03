@@ -6440,7 +6440,7 @@ end
     local function runCrucifixReplacement(originalCFrame)
 
         local loadedSuccessfully, replacement = pcall(function()
-            return game:GetObjects("rbxassetid://110448913076205")[1]
+            return game:GetObjects("rbxassetid://87669428339679")[1]
         end)
 
         if not loadedSuccessfully or not replacement then
@@ -8110,7 +8110,7 @@ end
             local loaded, CameraShakerModule = pcall(require, cameraShakerModule)
 
             if loaded and CameraShakerModule then
-                cameraShaker = newRipperCameraShaker(CameraShakerModule, 
+                cameraShaker = (type(createHardcoreIsolatedCameraShaker) == "function" and createHardcoreIsolatedCameraShaker or newRipperCameraShaker)(CameraShakerModule, 
                     Enum.RenderPriority.Camera.Value,
                     function(shakerTransform)
                         local camera = workspace.CurrentCamera
@@ -8830,303 +8830,6 @@ end
         end)
     end
     runFinalCameraShake()
-end
-
-function entityBehaviors.GodEgg()
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local REPLACEMENT_CONFIG = {
-    ["generatorfuse"] = {assetId = 138693840664582}
-}
-local CHECK_INTERVAL = 0.3
-local trackedTargets = {}
-
-local function loadAssetLocally(assetId)
-    local success, result = pcall(function()
-        return game:GetObjects("rbxassetid://" .. assetId)[1]
-    end)
-    if success and result then
-        return result:Clone()
-    end
-    return nil
-end
-
-local function disableModelCollision(model)
-    for _, part in ipairs(model:GetDescendants()) do
-        if part:IsA("BasePart") or part:IsA("MeshPart") then
-            part.CanCollide = false
-            part.CanTouch = false
-            part.CanQuery = false
-        end
-    end
-end
-
-local function hideGeneratorFuseParts(generatorFuse)
-    if not generatorFuse or not generatorFuse.Parent then return end
-    
-    local function hideRecursive(obj)
-        if obj:IsA("MeshPart") or obj:IsA("BasePart") then
-            if not trackedTargets[generatorFuse] then
-                trackedTargets[generatorFuse] = {originalParts = {}}
-            end
-            trackedTargets[generatorFuse].originalParts[obj] = {transparency = obj.Transparency}
-            obj.Transparency = 1
-        end
-        
-        if obj:IsA("ParticleEmitter") or obj:IsA("Beam") or obj:IsA("Trail") then
-            if not trackedTargets[generatorFuse] then
-                trackedTargets[generatorFuse] = {originalParts = {}}
-            end
-            trackedTargets[generatorFuse].originalParts[obj] = {enabled = obj.Enabled}
-            obj.Enabled = false
-        end
-        
-        if obj:IsA("Texture") or obj:IsA("Decal") or obj:IsA("SurfaceAppearance") then
-            if not trackedTargets[generatorFuse] then
-                trackedTargets[generatorFuse] = {originalParts = {}}
-            end
-            trackedTargets[generatorFuse].originalParts[obj] = {transparency = obj.Transparency}
-            obj.Transparency = 1
-        end
-        
-        for _, child in ipairs(obj:GetChildren()) do
-            hideRecursive(child)
-        end
-    end
-    
-    hideRecursive(generatorFuse)
-end
-
-local function restoreGeneratorFuse(generatorFuse)
-    local data = trackedTargets[generatorFuse]
-    if not data or not data.originalParts then return end
-    
-    for part, partData in pairs(data.originalParts) do
-        if part and part.Parent then
-            if (part:IsA("MeshPart") or part:IsA("BasePart")) and partData.transparency then
-                part.Transparency = partData.transparency
-            elseif (part:IsA("ParticleEmitter") or part:IsA("Beam") or part:IsA("Trail")) and partData.enabled ~= nil then
-                part.Enabled = partData.enabled
-            elseif (part:IsA("Texture") or part:IsA("Decal") or part:IsA("SurfaceAppearance")) and partData.transparency then
-                part.Transparency = partData.transparency
-            end
-        end
-    end
-end
-
-local function getItemConfig(itemName)
-    local nameLower = itemName:lower()
-    return REPLACEMENT_CONFIG[nameLower]
-end
-
-local function getTargetCFrame(target)
-    if target:IsA("BasePart") or target:IsA("MeshPart") then
-        return target.CFrame
-    elseif target:IsA("Tool") and target:FindFirstChild("Handle") then
-        return target.Handle.CFrame
-    elseif target:IsA("Model") then
-        if target.PrimaryPart then
-            return target:GetPivot()
-        elseif target:FindFirstChildWhichIsA("BasePart") then
-            return target:FindFirstChildWhichIsA("BasePart").CFrame
-        end
-    end
-    return nil
-end
-
-local function createFollowEffect(target, assetId)
-    local effectModel = loadAssetLocally(assetId)
-    if not effectModel then 
-        return nil 
-    end
-    
-    effectModel.Name = "GeneratorFuse_Follower"
-    effectModel.Parent = workspace
-    disableModelCollision(effectModel)
-    
-    if not effectModel.PrimaryPart then
-        if effectModel:FindFirstChildWhichIsA("BasePart") then
-            effectModel.PrimaryPart = effectModel:FindFirstChildWhichIsA("BasePart")
-        else
-            effectModel:Destroy()
-            return nil
-        end
-    end
-    
-    local targetCFrame = getTargetCFrame(target)
-    if targetCFrame then
-        effectModel:PivotTo(targetCFrame)
-    end
-    
-    return effectModel
-end
-
-local function updateEffectPosition(data, target)
-    if not data.effect or not data.effect.Parent or not target or not target.Parent then
-        return false
-    end
-    
-    local targetCFrame = getTargetCFrame(target)
-    if not targetCFrame then
-        return false
-    end
-    
-    data.effect:PivotTo(targetCFrame)
-    return true
-end
-
-local function startTrackingTarget(target, config)
-    if trackedTargets[target] then 
-        return trackedTargets[target] 
-    end
-    
-    local effectModel = createFollowEffect(target, config.assetId)
-    if not effectModel then 
-        return nil 
-    end
-    
-    hideGeneratorFuseParts(target)
-    
-    trackedTargets[target] = {
-        effect = effectModel, 
-        target = target,
-        config = config
-    }
-    
-    local data = trackedTargets[target]
-    
-    data.connection = RunService.RenderStepped:Connect(function()
-        if not updateEffectPosition(data, target) then
-            if data.connection then
-                data.connection:Disconnect()
-            end
-            if data.effect and data.effect.Parent then
-                data.effect:Destroy()
-            end
-            trackedTargets[target] = nil
-        end
-    end)
-    
-    return trackedTargets[target]
-end
-
-local function stopTrackingTarget(target, restoreVisibility)
-    local data = trackedTargets[target]
-    if not data then return end
-    
-    if restoreVisibility then
-        restoreGeneratorFuse(target)
-    end
-    
-    if data.effect and data.effect.Parent then
-        data.effect:Destroy()
-    end
-    
-    if data.connection then
-        data.connection:Disconnect()
-    end
-    
-    trackedTargets[target] = nil
-end
-
-local function cleanupDestroyedTargets()
-    for target, data in pairs(trackedTargets) do
-        if not target or not target.Parent then
-            if data.effect and data.effect.Parent then
-                data.effect:Destroy()
-            end
-            if data.connection then
-                data.connection:Disconnect()
-            end
-            trackedTargets[target] = nil
-        end
-    end
-end
-
-local function findAllGeneratorFuses()
-    local targets = {}
-    
-    local function findGeneratorFusesRecursive(parent)
-        for _, child in ipairs(parent:GetChildren()) do
-            if child.Name:lower() == "generatorfuse" then
-                local config = getItemConfig(child.Name)
-                if config then
-                    table.insert(targets, {target = child, config = config})
-                end
-            end
-            findGeneratorFusesRecursive(child)
-        end
-    end
-    
-    findGeneratorFusesRecursive(workspace)
-    return targets
-end
-
-local function startDetection()
-    local lastCheckTime = 0
-    
-    while true do
-        local currentTime = tick()
-        
-        if currentTime - lastCheckTime >= CHECK_INTERVAL then
-            lastCheckTime = currentTime
-            
-            cleanupDestroyedTargets()
-            
-            local allGeneratorFuses = findAllGeneratorFuses()
-            
-            for _, targetData in ipairs(allGeneratorFuses) do
-                if not trackedTargets[targetData.target] then
-                    startTrackingTarget(targetData.target, targetData.config)
-                end
-            end
-            
-            for target, data in pairs(trackedTargets) do
-                if target and target.Parent then
-                    local isValid = false
-                    local parent = target.Parent
-                    
-                    while parent do
-                        if parent == workspace then
-                            isValid = true
-                            break
-                        end
-                        parent = parent.Parent
-                    end
-                    
-                    if not isValid then
-                        stopTrackingTarget(target, true)
-                    end
-                end
-            end
-        end
-        RunService.Heartbeat:Wait()
-    end
-end
-local function initialize()
-    task.spawn(startDetection)
-end
-local function cleanup()
-    for target, _ in pairs(trackedTargets) do
-        stopTrackingTarget(target, true)
-    end
-    trackedTargets = {}
-end
-local function setupPlayerEvents()
-    local player = Players.LocalPlayer
-    if player then
-        player:GetPropertyChangedSignal("Character"):Connect(function()
-            cleanupDestroyedTargets()
-        end)
-        player.AncestryChanged:Connect(function(_, parent)
-            if not parent then
-                cleanup()
-            end
-        end)
-    end
-end
-initialize()
-setupPlayerEvents()
 end
 
 function entityBehaviors.MLbody()
@@ -14577,6 +14280,8 @@ function entityBehaviors.REBOUNDSW()
             return
         end
 
+        local SHAKE_DISTANCE = 80
+        local SHAKE_INTERVAL = 0.12
         local lastProximityShake = 0
         task.spawn(function()
             local RunService = game:GetService("RunService")
@@ -14595,14 +14300,16 @@ function entityBehaviors.REBOUNDSW()
                 if humanoid and rootPart and humanoid.Health > 0 then
                     local distance = (primaryPart.Position - rootPart.Position).Magnitude
 
-                    if distance <= 80 and os.clock() - lastProximityShake >= 0.12 then
-                        local alpha = math.clamp(1 - distance / 80, 0, 1)
+                    if distance <= SHAKE_DISTANCE and os.clock() - lastProximityShake >= SHAKE_INTERVAL then
+                        local alpha = math.clamp(1 - distance / SHAKE_DISTANCE, 0, 1)
                         local amplitude = (0.3 + 8.2 * (alpha ^ 1.35)) * 3
                         local roughness = (45 + 35 * alpha) * 0.25
                         local positionInfluence = 0.35 + 0.4 * alpha
                         local rotationInfluence = 0.3 + 0.4 * alpha
 
-                        reboundCameraShake:ShakeOnce(
+                        pcall(
+                            reboundCameraShake.ShakeOnce,
+                            reboundCameraShake,
                             amplitude,
                             roughness,
                             0.01,
@@ -15375,15 +15082,39 @@ function entityBehaviors.REBOUNDSW()
     local part = Instance.new("Part")
     part.Name = "Bound_" .. tick()
     part.Parent = workspace
-    game.Lighting.MainColorCorrection.TintColor = Color3.fromRGB(61, 171, 98)
-    game.Lighting.MainColorCorrection.Contrast = 0.2
-    game.Lighting.MainColorCorrection.Saturation = -0.7
+    local Lighting = game:GetService("Lighting")
+    local TweenService = game:GetService("TweenService")
 
-    local tween = game:GetService("TweenService")
-    tween:Create(game.Lighting.MainColorCorrection, TweenInfo.new(5), {Contrast = 0}):Play()
-    tween:Create(game.Lighting.MainColorCorrection, TweenInfo.new(5), {Saturation = 0}):Play()
-    local TW = tween:Create(game.Lighting.MainColorCorrection, TweenInfo.new(5), {TintColor = Color3.fromRGB(255, 255, 255)})
-    TW:Play()
+    local previousFilter = Lighting:FindFirstChild("ReboundTemporaryColorCorrection")
+    if previousFilter and previousFilter:IsA("ColorCorrectionEffect") then
+        previousFilter:Destroy()
+    end
+
+    local reboundFilter = Instance.new("ColorCorrectionEffect")
+    reboundFilter.Name = "ReboundTemporaryColorCorrection"
+    reboundFilter.TintColor = Color3.fromRGB(61, 171, 98)
+    reboundFilter.Contrast = 0.2
+    reboundFilter.Saturation = -0.7
+    reboundFilter.Brightness = 0
+    reboundFilter.Parent = Lighting
+
+    local filterTween = TweenService:Create(
+        reboundFilter,
+        TweenInfo.new(5),
+        {
+            TintColor = Color3.fromRGB(255, 255, 255),
+            Contrast = 0,
+            Saturation = 0
+        }
+    )
+
+    filterTween.Completed:Once(function()
+        if reboundFilter.Parent then
+            reboundFilter:Destroy()
+        end
+    end)
+
+    filterTween:Play()
 
     reboundCameraShake:ShakeOnce(10, 3, 0.1, 6, 2, 0.5)
 
@@ -16238,5 +15969,5 @@ for _, entity in pairs(workspace:GetChildren()) do
 end
 
 local hint = Instance.new("Hint", Workspace)
-hint.Text = "LoadingTwo... Doors HardCore V10.7.1 By HeavenNow & Number303 :)"
+hint.Text = "LoadingTwo... Doors HardCore V10.7.2 By HeavenNow & Number303 :)"
 game.Debris:AddItem(hint, 2)

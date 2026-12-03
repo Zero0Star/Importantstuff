@@ -3,9 +3,18 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
+local LightingService = game:GetService("Lighting")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
-local CF = Font.new("rbxassetid://12187375194", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+local startMenuGui
+local exitStartMenu
+local closeScrollPage
+local popupRenderConnection
+local popupInputConnection
+local scrollPageOpen = false
+local startMenuActive = false
+local CF = Font.new("rbxassetid://12187372382", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+local ScrollFont = Font.new("rbxassetid://12187367901", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
 local InterfaceFont = Font.new("rbxassetid://11702779517", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
 local RecommendFont = InterfaceFont
 local SG = Instance.new("ScreenGui")
@@ -24,10 +33,19 @@ loadingGui.ScreenInsets = Enum.ScreenInsets.None
 loadingGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 loadingGui.DisplayOrder = SG.DisplayOrder + 50
 loadingGui.Parent = playerGui
+local loadingBlack = Instance.new("Frame")
+loadingBlack.Name = "LoadingBlackFade"
+loadingBlack.Size = UDim2.fromScale(1, 1)
+loadingBlack.Position = UDim2.fromScale(0, 0)
+loadingBlack.BackgroundColor3 = Color3.new(0, 0, 0)
+loadingBlack.BackgroundTransparency = 1
+loadingBlack.BorderSizePixel = 0
+loadingBlack.ZIndex = 1
+loadingBlack.Parent = loadingGui
 local loadingLabel = Instance.new("TextLabel")
 loadingLabel.Name = "GildedLoadingText"
 loadingLabel.AnchorPoint = Vector2.new(0.5, 0.5)
-loadingLabel.Position = UDim2.fromScale(0.5, 0.5)
+loadingLabel.Position = UDim2.fromScale(0.5, 0.42)
 loadingLabel.Size = UDim2.new(0.9, 0, 0, 84)
 loadingLabel.BackgroundTransparency = 1
 loadingLabel.FontFace = CF
@@ -35,6 +53,7 @@ loadingLabel.Text = "Loading..."
 loadingLabel.TextScaled = true
 loadingLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
 loadingLabel.TextXAlignment = Enum.TextXAlignment.Center
+loadingLabel.ZIndex = 3
 loadingLabel.Parent = loadingGui
 local loadingTextLimit = Instance.new("UITextSizeConstraint")
 loadingTextLimit.MinTextSize = 18
@@ -56,19 +75,83 @@ loadingGoldGradient.Color = ColorSequence.new({
 loadingGoldGradient.Rotation = 0
 loadingGoldGradient.Offset = Vector2.new(-0.25, 0)
 loadingGoldGradient.Parent = loadingLabel
+local loadingBarBack = Instance.new("Frame")
+loadingBarBack.Name = "DownloadProgressBack"
+loadingBarBack.AnchorPoint = Vector2.new(0.5, 0.5)
+loadingBarBack.Position = UDim2.fromScale(0.5, 0.565)
+loadingBarBack.Size = UDim2.new(0.46, 0, 0, 8)
+loadingBarBack.BackgroundColor3 = Color3.fromRGB(40, 35, 30)
+loadingBarBack.BackgroundTransparency = 0.12
+loadingBarBack.BorderSizePixel = 0
+loadingBarBack.ZIndex = 3
+loadingBarBack.Parent = loadingGui
+local loadingBarBackCorner = Instance.new("UICorner")
+loadingBarBackCorner.CornerRadius = UDim.new(1, 0)
+loadingBarBackCorner.Parent = loadingBarBack
+local loadingProgressTween
+local loadingBarFill = Instance.new("Frame")
+loadingBarFill.Name = "DownloadProgressFill"
+loadingBarFill.Size = UDim2.new(0, 0, 1, 0)
+loadingBarFill.BackgroundColor3 = Color3.fromRGB(225, 180, 94)
+loadingBarFill.BorderSizePixel = 0
+loadingBarFill.ZIndex = 4
+loadingBarFill.Parent = loadingBarBack
+local loadingBarFillCorner = Instance.new("UICorner")
+loadingBarFillCorner.CornerRadius = UDim.new(1, 0)
+loadingBarFillCorner.Parent = loadingBarFill
+local loadingStatus = Instance.new("TextLabel")
+loadingStatus.Name = "DownloadStatus"
+loadingStatus.AnchorPoint = Vector2.new(0.5, 0.5)
+loadingStatus.Position = UDim2.fromScale(0.5, 0.625)
+loadingStatus.Size = UDim2.new(0.86, 0, 0, 24)
+loadingStatus.BackgroundTransparency = 1
+loadingStatus.FontFace = InterfaceFont
+loadingStatus.Text = "CONNECTING TO START MENU"
+loadingStatus.TextColor3 = Color3.fromRGB(255, 235, 189)
+loadingStatus.TextSize = 14
+loadingStatus.TextTransparency = 0.05
+loadingStatus.TextXAlignment = Enum.TextXAlignment.Center
+loadingStatus.ZIndex = 3
+loadingStatus.Parent = loadingGui
+local loadingSpeed = Instance.new("TextLabel")
+loadingSpeed.Name = "DownloadSpeed"
+loadingSpeed.AnchorPoint = Vector2.new(0.5, 0.5)
+loadingSpeed.Position = UDim2.fromScale(0.5, 0.665)
+loadingSpeed.Size = UDim2.new(0.86, 0, 0, 20)
+loadingSpeed.BackgroundTransparency = 1
+loadingSpeed.FontFace = InterfaceFont
+loadingSpeed.Text = "WAITING FOR DOWNLOAD"
+loadingSpeed.TextColor3 = Color3.fromRGB(180, 170, 150)
+loadingSpeed.TextSize = 12
+loadingSpeed.TextXAlignment = Enum.TextXAlignment.Center
+loadingSpeed.ZIndex = 3
+loadingSpeed.Parent = loadingGui
+TweenService:Create(loadingBlack, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0}):Play()
 TweenService:Create(loadingGoldGradient,
     TweenInfo.new(1.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
     {Offset = Vector2.new(0.25, 0)}):Play()
 local loadingDismissed = false
-local function dismissGildedLoading()
+local function dismissGildedLoading(onReveal)
     if loadingDismissed or not loadingGui.Parent then return end
     loadingDismissed = true
-    TweenService:Create(loadingLabel, TweenInfo.new(0.35),
-        {TextTransparency = 1}):Play()
-    TweenService:Create(loadingTextStroke, TweenInfo.new(0.35),
-        {Transparency = 1}):Play()
+    local fadeText = TweenInfo.new(0.38, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+    TweenService:Create(loadingLabel, fadeText, {TextTransparency = 1}):Play()
+    TweenService:Create(loadingTextStroke, fadeText, {Transparency = 1}):Play()
+    TweenService:Create(loadingBarBack, fadeText, {BackgroundTransparency = 1}):Play()
+    TweenService:Create(loadingBarFill, fadeText, {BackgroundTransparency = 1}):Play()
+    TweenService:Create(loadingStatus, fadeText, {TextTransparency = 1}):Play()
+    TweenService:Create(loadingSpeed, fadeText, {TextTransparency = 1}):Play()
     task.delay(0.4, function()
-        if loadingGui.Parent then loadingGui:Destroy() end
+        if not loadingGui.Parent then return end
+        if onReveal then
+            pcall(onReveal)
+        end
+        TweenService:Create(loadingBlack,
+            TweenInfo.new(0.72, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
+            {BackgroundTransparency = 1}):Play()
+        task.delay(0.78, function()
+            if loadingGui.Parent then loadingGui:Destroy() end
+        end)
     end)
 end
 SG.Destroying:Connect(function()
@@ -188,12 +271,12 @@ CLText.TextWrapped = true
 CLText.TextXAlignment = Enum.TextXAlignment.Left
 CLText.TextYAlignment = Enum.TextYAlignment.Top
 CLText.Text =
-"1. The REAL diverse CHAOS HAS ARRIVED / Weakened Silence's instant-kill mechanism"
+"Fixed some bugs, Christmas has arrived, and all the updates will be gradually released later."
 CLText.Parent = CL
 
 local TL = Instance.new("TextLabel")
 TL.Name = "Title"
-TL.Text = "HardCore V10.7.1"
+TL.Text = "HardCore V10.7.2"
 TL.FontFace = CF
 TL.TextSize = 32
 TL.TextColor3 = Color3.fromRGB(255, 240, 230)
@@ -376,7 +459,22 @@ local function KJ1()
     return math.min(math.floor(buttonHeight * 0.3), 30)
 end
 
+local function isModeMenuButton(button)
+    local current = button
+    while current do
+        if current.Name:match("^ModeTextEntry") then
+            return true
+        end
+        current = current.Parent
+    end
+    return false
+end
+
 local function updateButtonSizes()
+    if isModeMenuButton(MB) or isModeMenuButton(PB)
+        or isModeMenuButton(CB2) or isModeMenuButton(UB) then
+        return
+    end
     local textSize = KJ1()
     MB.TextSize = textSize
     PB.TextSize = textSize
@@ -385,21 +483,11 @@ local function updateButtonSizes()
 end
 
 local function KJ2(btn)
-    btn.MouseEnter:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundTransparency = 0.05}):Play()
-    end)
-    btn.MouseLeave:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundTransparency = 0.1}):Play()
-    end)
+    btn.AutoButtonColor = false
 end
 
 local function KJ3(btn)
-    btn.MouseButton1Down:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.1), {BackgroundTransparency = 0}):Play()
-    end)
-    btn.MouseButton1Up:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.1), {BackgroundTransparency = 0.1}):Play()
-    end)
+    btn.AutoButtonColor = false
 end
 
 KJ2(MB)
@@ -413,21 +501,145 @@ KJ3(UB)
 
 local function playAudio()
     local sound = Instance.new("Sound")
-    sound.SoundId = "rbxassetid://135724514015482"
-    sound.PlaybackSpeed = 0.9
-    sound.Parent = playerGui
-    
+    sound.Name = "HardCoreInterfaceClick"
+    sound.SoundId = "rbxassetid://9035348386"
+    sound.Volume = 1
+    sound.PlaybackSpeed = 1
+    sound.Parent = SoundService
     sound.Ended:Connect(function()
         sound:Destroy()
     end)
-
     sound:Play()
+end
+
+local runGithubScript
+do
+    local hooksInstalled = false
+    local fake = function(...)
+        local args = {...}
+        local asset = args[1]
+
+        if typeof(asset) == "Instance" and args[2] then
+            asset = args[2]
+        end
+
+        if asset then
+            if getcustomasset then
+                local success, custom = pcall(getcustomasset, asset)
+                if success and custom then
+                    return custom
+                end
+            end
+            return asset
+        end
+        return nil
+    end
+
+    runGithubScript = function(url, cacheArgument)
+        if not game:IsLoaded() then
+            game.Loaded:Wait()
+        end
+
+        local Players = game:GetService("Players")
+        local localPlayer = Players.LocalPlayer
+        while not localPlayer do
+            task.wait(0.1)
+            localPlayer = Players.LocalPlayer
+        end
+
+        local character = localPlayer.Character or localPlayer.CharacterAdded:Wait()
+        while not character or not character.Parent do
+            task.wait(0.1)
+            character = localPlayer.Character
+        end
+
+        local playerGui = localPlayer:WaitForChild("PlayerGui", 10)
+        local coreGui = game:GetService("CoreGui")
+
+        local physicalFakeScript = Instance.new("LocalScript")
+        physicalFakeScript.Name = "HardcoreMode_Main"
+        physicalFakeScript.Parent = playerGui or coreGui
+
+        local globalEnv = getgenv()
+        if not hooksInstalled then
+            local previousLower = loadlocalasset
+            local previousUpper = LoadLocalAsset
+
+            pcall(function()
+                if hookfunction and type(previousLower) == "function" and previousLower ~= fake then
+                    hookfunction(previousLower, fake)
+                end
+                if hookfunction and type(previousUpper) == "function" and previousUpper ~= fake and previousUpper ~= previousLower then
+                    hookfunction(previousUpper, fake)
+                end
+            end)
+
+            if type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" then
+                local old
+                old = hookmetamethod(game, "__namecall", function(self, ...)
+                    local method = getnamecallmethod()
+                    if tostring(method):lower() == "loadlocalasset" then
+                        return fake(self, ...)
+                    end
+                    return old(self, ...)
+                end)
+            end
+            hooksInstalled = true
+        end
+
+        globalEnv.loadlocalasset = fake
+        globalEnv.LoadLocalAsset = fake
+
+        if getrenv then
+            pcall(function()
+                getrenv().loadlocalasset = fake
+                getrenv().LoadLocalAsset = fake
+            end)
+        end
+
+        local success, rawCode = pcall(function()
+            if cacheArgument ~= nil then
+                return game:HttpGet(url, cacheArgument)
+            end
+            return game:HttpGet(url)
+        end)
+
+        if not success or type(rawCode) ~= "string" then
+            return
+        end
+
+        local chunk, compileErr = loadstring(rawCode)
+        if not chunk then
+            return
+        end
+
+        local nuclearEnv = setmetatable({}, {
+            __index = function(t, k)
+                if k == "script" then
+                    return physicalFakeScript
+                end
+                return getgenv()[k] or shared[k] or _G[k] or getfenv(0)[k]
+            end,
+            __newindex = function(t, k, v)
+                getgenv()[k] = v
+            end
+        })
+
+        setfenv(chunk, nuclearEnv)
+
+        task.wait(0.5)
+
+        local runSuccess, runError = pcall(chunk)
+        if not runSuccess then
+            return
+        end
+    end
 end
 
 UB.MouseButton1Click:Connect(function()
     playAudio()
     pcall(function()
-        loadstring(game:HttpGet("https://github.com/Zero0Star/RipperNewSound/blob/master/MODES-H.lua?raw=true"))()
+        runGithubScript("https://github.com/Zero0Star/RipperNewSound/blob/master/MODES-H.lua?raw=true")
     end)
 end)
 
@@ -546,39 +758,9 @@ CB2.MouseButton1Click:Connect(function()
 
             task.spawn(function()
 
-                local success, err = pcall(function()
-
-
-                    local code = game:HttpGet(url)
-
-
-                    local func = loadstring(code)
-
-
-                    if func then
-
-                        func()
-
-                    end
+                pcall(function()
+                    runGithubScript(url)
                 end)
-
-                if success then
-
-                    print(
-                        "[Archives Loaded]",
-                        url
-                    )
-
-
-                else
-
-                    warn(
-                        "[Archives Failed]",
-                        url,
-                        err
-                    )
-
-                end
 
             end)
 
@@ -663,8 +845,7 @@ MB.MouseButton1Click:Connect(function()
         for _, url in ipairs(scriptUrls) do
             if url and url ~= "" then
                 pcall(function()
-                    local remoteCode = game:HttpGet(url, true)
-                    loadstring(remoteCode)()
+                    runGithubScript(url, true)
                 end)
                 if _ < #scriptUrls then 
                     wait(5)
@@ -815,8 +996,7 @@ PB.MouseButton1Click:Connect(function()
         for _, url in ipairs(scriptUrls) do
             if url and url ~= "" then
                 pcall(function()
-                    local remoteCode = game:HttpGet(url, true)
-                    loadstring(remoteCode)()
+                    runGithubScript(url, true)
                 end)
                 if _ < #scriptUrls then 
                     wait(3)
@@ -831,6 +1011,10 @@ end)
 
 local originalMouseBehavior = UIS.MouseBehavior
 local originalMouseIconEnabled = UIS.MouseIconEnabled
+local StarterPlayerService = game:GetService("StarterPlayer")
+local originalMouseLockOption = StarterPlayerService.EnableMouseLockOption
+local mouseUnlockBound = false
+local mouseUnlockRenderName = "HardCoreStartMenuMouseUnlock"
 
 local function unlockMouseForDoors()
     UIS.MouseIconEnabled = false
@@ -840,9 +1024,32 @@ local function unlockMouseForDoors()
         game:GetService("StarterGui"):SetCore("ShiftLockEnabled", false)
     end)
     
-    local StarterPlayer = game:GetService("StarterPlayer")
-    if StarterPlayer then
-        StarterPlayer.EnableMouseLockOption = false
+    pcall(function()
+        StarterPlayerService.EnableMouseLockOption = false
+    end)
+end
+
+local function enforceMouseUnlock()
+    unlockMouseForDoors()
+    pcall(function()
+        RunService:UnbindFromRenderStep(mouseUnlockRenderName)
+    end)
+    mouseUnlockBound = false
+    RunService:BindToRenderStep(mouseUnlockRenderName, Enum.RenderPriority.Last.Value + 1, function()
+        if startMenuActive and UIS.MouseEnabled then
+            UIS.MouseBehavior = Enum.MouseBehavior.Default
+            UIS.MouseIconEnabled = false
+        end
+    end)
+    mouseUnlockBound = true
+end
+
+local function stopMouseUnlock()
+    if mouseUnlockBound then
+        pcall(function()
+            RunService:UnbindFromRenderStep(mouseUnlockRenderName)
+        end)
+        mouseUnlockBound = false
     end
 end
 
@@ -851,13 +1058,12 @@ local function restoreMouseForDoors()
     UIS.MouseIconEnabled = originalMouseIconEnabled
     
     local success, result = pcall(function()
-        game:GetService("StarterGui"):SetCore("ShiftLockEnabled", true)
+        game:GetService("StarterGui"):SetCore("ShiftLockEnabled", originalMouseLockOption)
     end)
     
-    local StarterPlayer = game:GetService("StarterPlayer")
-    if StarterPlayer then
-        StarterPlayer.EnableMouseLockOption = true
-    end
+    pcall(function()
+        StarterPlayerService.EnableMouseLockOption = originalMouseLockOption
+    end)
 end
 
 local customCursor
@@ -874,7 +1080,7 @@ local function createCustomCursor()
     
     customCursor = Instance.new("Frame")
     customCursor.Name = "CustomCursor"
-    customCursor.Size = UDim2.new(0, 30, 0, 30)
+    customCursor.Size = UDim2.new(0, 42, 0, 42)
     customCursor.BackgroundColor3 = Color3.fromRGB(255, 222, 189)
     customCursor.BackgroundTransparency = 0.2
     customCursor.ZIndex = 9999
@@ -890,12 +1096,12 @@ local function createCustomCursor()
     cursorStroke.Parent = customCursor
     
     local mouse = player:GetMouse()
-    customCursor.Position = UDim2.new(0, mouse.X - 15, 0, mouse.Y - 15)
+    customCursor.Position = UDim2.new(0, mouse.X - 21, 0, mouse.Y - 21)
     
     cursorConnection = RunService.RenderStepped:Connect(function()
         if customCursor and customCursor.Parent then
             local mouse = player:GetMouse()
-            customCursor.Position = UDim2.new(0, mouse.X - 15, 0, mouse.Y - 15)
+            customCursor.Position = UDim2.new(0, mouse.X - 21, 0, mouse.Y - 21)
         end
     end)
     if stylePopupCursor then stylePopupCursor() end
@@ -950,294 +1156,343 @@ local function KJ4()
 end
 
 
-local stopBossTimeMusic = function() end
-local startBossTimeMusic = function() return false end
-local whenBossTimeReady
+local stopStartMenuMusic = function() end
+local startStartMenuMusic = function() return false end
+local whenStartMenuReady
+local startMenuSound
+local startMenuCachePath
+local startMenuDeleteFile
+local startMenuAssetId
 do
-    local AUDIO_URL = "https://raw.githubusercontent.com/Zero0Star/RipperNewSound/master/BossTime.mp3"
-    local START_SECONDS = 110
-    local TARGET_VOLUME = 1
-    local FADE_IN_SECONDS = 1
-    local OUTRO_SECONDS = 10
+    local AUDIO_URL = "https://raw.githubusercontent.com/Zero0Star/RipperNewSound/master/StartMenu.mp3"
     local LOAD_TIMEOUT = 45
-
-    local writeAudio, readAudio, audioExists, deleteAudio = writefile, readfile, isfile, delfile
+    local CHUNK_SIZE = 262144
+    local writeAudio = writefile
+    startMenuDeleteFile = delfile
     local customAsset = type(getcustomasset) == "function" and getcustomasset or getsynasset
-    local cachePath
-    local music, fadeTween
-    local loopConnection, endedConnection, fadeConnection, destroyConnection
-    local closing, disposed, started = false, false, false
-    local readiness
+    local readyState
     local readyCallbacks = {}
+    local indeterminateConnection
+
+    local function updateLoadingProgress(downloaded, total, speed)
+        if not loadingGui or not loadingGui.Parent then return end
+        if total and total > 0 then
+            local ratio = math.clamp(downloaded / total, 0, 1)
+            loadingBarFill.Position = UDim2.new(0, 0, 0, 0)
+            if loadingProgressTween then
+                loadingProgressTween:Cancel()
+                loadingProgressTween = nil
+            end
+            loadingProgressTween = TweenService:Create(loadingBarFill,
+                TweenInfo.new(0.22, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
+                {Size = UDim2.new(ratio, 0, 1, 0)})
+            loadingProgressTween:Play()
+            loadingStatus.Text = "DOWNLOADING START MENU  " .. math.floor(ratio * 100 + 0.5) .. "%"
+        else
+            loadingStatus.Text = "DOWNLOADING START MENU"
+        end
+        if speed and speed > 0 then
+            loadingSpeed.Text = string.format("%.2f MB/s", speed / 1048576)
+        end
+    end
+
+    local function beginIndeterminate()
+        if indeterminateConnection then return end
+        loadingStatus.Text = "DOWNLOADING START MENU"
+        loadingSpeed.Text = "TRANSFER SPEED WILL BE SHOWN WHEN AVAILABLE"
+        indeterminateConnection = RunService.RenderStepped:Connect(function()
+            if not loadingBarFill or not loadingBarFill.Parent then return end
+            local phase = (os.clock() * 0.72) % 1.5
+            local position
+            if phase <= 0.75 then
+                position = phase / 0.75 * 0.78
+            else
+                position = (1 - (phase - 0.75) / 0.75) * 0.78
+            end
+            loadingBarFill.Position = UDim2.new(position, 0, 0, 0)
+            loadingBarFill.Size = UDim2.new(0.22, 0, 1, 0)
+        end)
+    end
+
+    local function endIndeterminate()
+        if indeterminateConnection then
+            indeterminateConnection:Disconnect()
+            indeterminateConnection = nil
+        end
+        if loadingBarFill and loadingBarFill.Parent then
+            loadingBarFill.Position = UDim2.new(0, 0, 0, 0)
+        end
+    end
+
+    local function getHeader(headers, wanted)
+        if type(headers) ~= "table" then return nil end
+        for key, value in pairs(headers) do
+            if string.lower(tostring(key)) == string.lower(wanted) then
+                return tostring(value)
+            end
+        end
+        return nil
+    end
+
+    local function getStatus(response)
+        if type(response) ~= "table" then return nil end
+        return tonumber(string.match(tostring(response.StatusCode or response.Status or ""), "%d+"))
+    end
+
+    local function getRequestFunction()
+        if type(syn) == "table" and type(syn.request) == "function" then
+            return syn.request
+        end
+        if type(http) == "table" and type(http.request) == "function" then
+            return http.request
+        end
+        if type(http_request) == "function" then
+            return http_request
+        end
+        if type(request) == "function" then
+            return request
+        end
+        return nil
+    end
+
+    local function tryChunkedDownload(started)
+        local requestFunction = getRequestFunction()
+        if not requestFunction then return nil end
+        beginIndeterminate()
+
+        local function send(method, headers)
+            local ok, response = pcall(requestFunction, {
+                Url = AUDIO_URL,
+                Method = method,
+                Headers = headers or {},
+            })
+            if ok and type(response) == "table" then
+                return response
+            end
+            return nil
+        end
+
+        loadingStatus.Text = "CHECKING DOWNLOAD RANGE"
+        local headResponse = send("HEAD")
+        local total = tonumber(getHeader(headResponse and headResponse.Headers, "content-length"))
+        local firstResponse = send("GET", {
+            Range = "bytes=0-" .. tostring(CHUNK_SIZE - 1),
+        })
+        if not firstResponse or type(firstResponse.Body) ~= "string" then
+            return nil
+        end
+
+        local firstStatus = getStatus(firstResponse)
+        if firstStatus == 200 then
+            endIndeterminate()
+            return firstResponse.Body
+        end
+        if firstStatus ~= 206 then
+            return nil
+        end
+        endIndeterminate()
+
+        local contentRange = getHeader(firstResponse.Headers, "content-range")
+        local rangeTotal = contentRange and tonumber(string.match(contentRange, "/(%d+)"))
+        total = rangeTotal or total
+        if not total or total <= 0 then
+            return nil
+        end
+
+        local chunks = {firstResponse.Body}
+        local downloaded = #firstResponse.Body
+        if downloaded <= 0 then return nil end
+        updateLoadingProgress(downloaded, total, downloaded / math.max(os.clock() - started, 0.001))
+
+        while downloaded < total do
+            local rangeEnd = math.min(downloaded + CHUNK_SIZE - 1, total - 1)
+            local response = send("GET", {
+                Range = "bytes=" .. tostring(downloaded) .. "-" .. tostring(rangeEnd),
+            })
+            if not response or type(response.Body) ~= "string" then
+                return nil
+            end
+            local status = getStatus(response)
+            if status == 200 then
+                return response.Body
+            end
+            if status ~= 206 or #response.Body == 0 then
+                return nil
+            end
+            table.insert(chunks, response.Body)
+            downloaded += #response.Body
+            updateLoadingProgress(downloaded, total, downloaded / math.max(os.clock() - started, 0.001))
+        end
+
+        return table.concat(chunks)
+    end
+
+    local function downloadAudio()
+        local started = os.clock()
+        local content = tryChunkedDownload(started)
+        local elapsed
+        if not content then
+            beginIndeterminate()
+            local requestStarted = os.clock()
+            local ok, result = pcall(function()
+                return game:HttpGet(AUDIO_URL, true)
+            end)
+            endIndeterminate()
+            if not ok or type(result) ~= "string" then
+                return nil
+            end
+            content = result
+            elapsed = math.max(os.clock() - requestStarted, 0.001)
+        else
+            endIndeterminate()
+            elapsed = math.max(os.clock() - started, 0.001)
+        end
+
+        if type(content) ~= "string" or #content < 128 then
+            return nil
+        end
+        local first, second = content:byte(1, 2)
+        local validMP3 = content:sub(1, 3) == "ID3" or (first == 255 and second ~= nil and second >= 224)
+        if not validMP3 then
+            return nil
+        end
+        local averageSpeed = #content / math.max(elapsed, 0.001)
+        updateLoadingProgress(#content, #content, averageSpeed)
+        return content, averageSpeed
+    end
+
     local function publishReady(success)
-        if readiness ~= nil then return end
-        readiness = success
+        if readyState ~= nil then return end
+        readyState = success
         for _, callback in ipairs(readyCallbacks) do
-            task.defer(callback, success)
+            pcall(callback, success)
         end
         table.clear(readyCallbacks)
     end
-    whenBossTimeReady = function(callback)
-        if readiness ~= nil then
-            task.defer(callback, readiness)
+
+    whenStartMenuReady = function(callback)
+        if readyState ~= nil then
+            callback(readyState)
         else
             table.insert(readyCallbacks, callback)
         end
     end
 
-    local function removeTempAudio()
-        if not cachePath or type(deleteAudio) ~= "function" then return end
-        local ok, exists = pcall(audioExists, cachePath)
-        if not ok or exists then
-            local removed, reason = pcall(deleteAudio, cachePath)
-            if not removed and ok and exists then
-                warn("[BossTime] Unable to remove temporary MP3: " .. tostring(reason))
+    startStartMenuMusic = function()
+        if not startMenuSound or not startMenuSound.Parent then return false end
+        startMenuSound.TimePosition = 0
+        startMenuSound.Volume = 0
+        startMenuSound:Play()
+        TweenService:Create(startMenuSound, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+            Volume = 0.6,
+        }):Play()
+        return true
+    end
+
+    stopStartMenuMusic = function()
+        local sound = startMenuSound
+        startMenuSound = nil
+        if sound and sound.Parent then
+            local fade = TweenService:Create(sound, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                Volume = 0,
+            })
+            fade:Play()
+            task.wait(0.38)
+            if sound.Parent then
+                sound:Stop()
+                sound:Destroy()
             end
         end
+        if startMenuCachePath and type(startMenuDeleteFile) == "function" then
+            pcall(startMenuDeleteFile, startMenuCachePath)
+        end
+        startMenuCachePath = nil
     end
 
-    local function disconnect(connection)
-        if connection then connection:Disconnect() end
-    end
+    task.spawn(function()
+        local success = pcall(function()
+            loadingStatus.Text = "PREPARING START MENU AUDIO"
+            if type(writeAudio) ~= "function" or type(customAsset) ~= "function" then
+                error("Audio file support is unavailable")
+            end
 
-    local function dispose()
-        if disposed then return end
-        disposed, closing = true, true
-        disconnect(loopConnection)
-        disconnect(endedConnection)
-        disconnect(fadeConnection)
-        disconnect(destroyConnection)
-        loopConnection, endedConnection, fadeConnection, destroyConnection = nil, nil, nil, nil
-        if fadeTween then
-            fadeTween:Cancel()
-            fadeTween = nil
-        end
-        if music then
-            pcall(function()
-                music.Volume = 0
-                music:Stop()
-                music:Destroy()
-            end)
-            music = nil
-        end
-        removeTempAudio()
-        publishReady(false)
-    end
+            local content, averageSpeed = downloadAudio()
+            if not content then
+                error("Start menu audio download failed")
+            end
 
-    startBossTimeMusic = function()
-        if closing or disposed or readiness ~= true or not music or not music.Parent then
-            return false
-        end
-        if started then return true end
-        local ok, reason = pcall(function()
-            music.TimePosition = START_SECONDS
-            music:Resume()
-            started = true
-            loopConnection = music.DidLoop:Connect(function()
-                if not closing and not disposed and music and music.Parent then
-                    music.TimePosition = START_SECONDS
-                end
-            end)
-            fadeTween = TweenService:Create(music,
-                TweenInfo.new(FADE_IN_SECONDS, Enum.EasingStyle.Quad,
-                    Enum.EasingDirection.Out), {Volume = TARGET_VOLUME})
-            fadeTween:Play()
+            loadingStatus.Text = "SAVING START MENU AUDIO"
+            startMenuCachePath = "HardCoreOTS_StartMenu_" .. game:GetService("HttpService"):GenerateGUID(false) .. ".mp3"
+            writeAudio(startMenuCachePath, content)
+
+            local assetOK, assetId = pcall(customAsset, startMenuCachePath)
+            if not assetOK or type(assetId) ~= "string" or assetId == "" then
+                error("Start menu audio could not be registered")
+            end
+            startMenuAssetId = assetId
+
+            loadingStatus.Text = "LOADING START MENU AUDIO"
+            local sound = Instance.new("Sound")
+            sound.Name = "HardCoreOTS_StartMenu"
+            sound.SoundId = startMenuAssetId
+            sound.Volume = 0
+            sound.Looped = true
+            sound.PlayOnRemove = false
+            sound.Parent = SoundService
+            startMenuSound = sound
+            sound:Play()
+
+            local waited = 0
+            while sound.Parent and (not sound.IsLoaded or sound.TimeLength <= 0) and waited < LOAD_TIMEOUT do
+                waited += task.wait(0.1)
+            end
+            if not sound.Parent or not sound.IsLoaded or sound.TimeLength <= 0 then
+                error("Start menu audio loading timed out")
+            end
+
+            sound:Pause()
+            sound.TimePosition = 0
+            loadingBarFill.Position = UDim2.new(0, 0, 0, 0)
+            loadingStatus.Text = "START MENU AUDIO READY"
+            loadingSpeed.Text = string.format("AVG %.2f MB/s  ·  %.2f MB", averageSpeed / 1048576, #content / 1048576)
         end)
-        if not ok then
-            warn("[BossTime] Playback failed: " .. tostring(reason))
-            dispose()
-        end
-        return ok
-    end
-
-    stopBossTimeMusic = function()
-        if closing or disposed then return end
-        closing = true
-        disconnect(destroyConnection)
-        destroyConnection = nil
-        disconnect(loopConnection)
-        loopConnection = nil
-        if fadeTween then
-            fadeTween:Cancel()
-            fadeTween = nil
-        end
-
-        
-        if not started or not music or not music.Parent then
-            dispose()
-            return
-        end
-
-        local ok, reason = pcall(function()
-            local outroDuration = math.min(OUTRO_SECONDS, music.TimeLength)
-            music.Looped = false
-            music.TimePosition = math.max(0, music.TimeLength - outroDuration)
-            if not music.IsPlaying then music:Play() end
-            endedConnection = music.Ended:Connect(dispose)
-            fadeTween = TweenService:Create(music,
-                TweenInfo.new(outroDuration, Enum.EasingStyle.Linear,
-                    Enum.EasingDirection.Out), {Volume = 0})
-            fadeConnection = fadeTween.Completed:Connect(function(state)
-                if state == Enum.PlaybackState.Completed then dispose() end
-            end)
-            fadeTween:Play()
-            
-            task.delay(outroDuration + 0.25, dispose)
-        end)
-        if not ok then
-            warn("[BossTime] Outro cleanup: " .. tostring(reason))
-            dispose()
-        end
-    end
-
-    destroyConnection = SG.Destroying:Connect(stopBossTimeMusic)
-
-    local available = type(writeAudio) == "function"
-        and type(readAudio) == "function"
-        and type(audioExists) == "function"
-        and type(deleteAudio) == "function"
-        and type(customAsset) == "function"
-
-    if not available then
-        warn("[BossTime] Requires writefile/readfile/isfile/delfile and getcustomasset or getsynasset.")
-        dispose()
-    else
-        local function isValidMP3(content)
-            if type(content) ~= "string" or #content < 128 then return false end
-            if content:sub(1, 3) == "ID3" then return true end
-            local first, second = content:byte(1, 2)
-            return first == 255 and second ~= nil and second >= 224
-        end
-
-        local function verifyAudio()
-            local existsOK, exists = pcall(audioExists, cachePath)
-            if not existsOK or not exists then return false end
-            local readOK, content = pcall(readAudio, cachePath)
-            return readOK and isValidMP3(content)
-        end
-
-        local function downloadAudio()
-            local requestOK, content = pcall(function()
-                return game:HttpGet(AUDIO_URL, true)
-            end)
-            if closing or disposed then return false end
-            if not requestOK or not isValidMP3(content) then return false end
-            local writeOK = pcall(writeAudio, cachePath, content)
-            
-            if closing or disposed then
-                removeTempAudio()
-                return false
+        if not success then
+            if startMenuSound then
+                startMenuSound:Destroy()
+                startMenuSound = nil
             end
-            if not writeOK or not verifyAudio() then
-                removeTempAudio()
-                return false
+            if startMenuCachePath and type(startMenuDeleteFile) == "function" then
+                pcall(startMenuDeleteFile, startMenuCachePath)
             end
-            return true
+            startMenuCachePath = nil
         end
-
-        task.spawn(function()
-            local ok, reason = pcall(function()
-                if closing or disposed or not SG.Parent then return end
-                
-                cachePath = "HardCoreOTS_BossTime_"
-                    .. game:GetService("HttpService"):GenerateGUID(false) .. ".mp3"
-                local retryDelay = 1
-                while not closing and not disposed do
-                    if verifyAudio() or downloadAudio() then break end
-                    if closing or disposed then return end
-                    task.wait(retryDelay)
-                    retryDelay = math.min(retryDelay * 1.5, 8)
-                end
-                if closing or disposed then return end
-
-                local assetOK, assetId = pcall(customAsset, cachePath)
-                if closing or disposed then
-                    removeTempAudio()
-                    return
-                end
-                if not assetOK or type(assetId) ~= "string" or assetId == "" then
-                    error("Unable to register BossTime custom asset")
-                end
-
-                music = Instance.new("Sound")
-                music.Name = "HardCoreOTS_BossTime"
-                music.SoundId = assetId
-                music.Volume = 0
-                music.PlaybackSpeed = 1
-                music.Looped = true
-                music.PlayOnRemove = false
-                music.Parent = SoundService
-                
-                music:Play()
-                local waited = 0
-                while not closing and not disposed and music and music.Parent
-                    and (not music.IsLoaded or music.TimeLength <= 0)
-                    and waited < LOAD_TIMEOUT do
-                    waited = waited + task.wait(0.1)
-                end
-                if closing or disposed then return end
-                if not music or not music.Parent or not music.IsLoaded
-                    or music.TimeLength <= 0 then
-                    error("BossTime did not finish loading within " .. LOAD_TIMEOUT .. " seconds")
-                end
-                if music.TimeLength <= START_SECONDS then
-                    error("BossTime must be longer than 110 seconds")
-                end
-
-                music:Pause()
-                music.TimePosition = START_SECONDS
-                publishReady(true)
-            end)
-            if not ok then
-                if not closing then warn("[BossTime] " .. tostring(reason)) end
-                dispose()
-            end
-        end)
-    end
+        publishReady(success)
+    end)
 end
 
-
 local function KJ5()
-    if popupPhase == "closing" or popupPhase == "closed" or not SG.Parent then return end
-    popupPhase = "closing"
-    stopBossTimeMusic()
-    removeCustomCursor()
-    if mainMotionTween then mainMotionTween:Cancel() end
-    if logMotionTween then logMotionTween:Cancel() end
-    mainMotionTween = TweenService:Create(MC,
-        TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-        {Position = mainClosedPosition})
-    logMotionTween = TweenService:Create(CL,
-        TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-        {Position = logClosedPosition})
-    mainMotionTween:Play()
-    logMotionTween:Play()
-    TweenService:Create(CL, TweenInfo.new(0.4), {BackgroundTransparency = 1}):Play()
-    TweenService:Create(CLTitle, TweenInfo.new(0.4), {TextTransparency = 1}):Play()
-    TweenService:Create(CLText, TweenInfo.new(0.4), {TextTransparency = 1}):Play()
-    TweenService:Create(CLLine, TweenInfo.new(0.4), {BackgroundTransparency = 1}):Play()
-    TweenService:Create(CLStroke, TweenInfo.new(0.4), {Transparency = 1}):Play()
-    TweenService:Create(BG, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-        {BackgroundTransparency = 1}):Play()
-    wait(0.6)
-    restoreMouseForDoors()
-    popupPhase = "closed"
-    SG:Destroy()
+    if exitStartMenu then
+        exitStartMenu()
+    end
 end
 
 CB.MouseButton1Click:Connect(KJ5)
 
 
-RunService.RenderStepped:Connect(function()
+popupRenderConnection = RunService.RenderStepped:Connect(function()
     if SG and SG.Parent then
         updateButtonSizes()
     end
 end)
 
-UIS.InputBegan:Connect(function(input, processed)
+popupInputConnection = UIS.InputBegan:Connect(function(input, processed)
     if processed then return end
-    if input.KeyCode == Enum.KeyCode.Escape and SG and SG.Parent and SG.Enabled then
-        KJ5()
+    if input.KeyCode == Enum.KeyCode.Escape and startMenuGui and startMenuGui.Parent then
+        if scrollPageOpen and closeScrollPage then
+            closeScrollPage()
+        else
+            KJ5()
+        end
     end
 end)
 
@@ -1247,12 +1502,6 @@ mouseUnlockFrame.Size = UDim2.new(1, 0, 1, 0)
 mouseUnlockFrame.BackgroundTransparency = 1
 mouseUnlockFrame.Parent = SG
 
-RunService.Heartbeat:Connect(function()
-    if SG and SG.Parent and SG.Enabled then
-        UIS.MouseIconEnabled = false
-        UIS.MouseBehavior = Enum.MouseBehavior.Default
-    end
-end)
 
 do
     if SG and SG.Parent and not SG:FindFirstChild("GildedTechTheme") then
@@ -1442,13 +1691,10 @@ do
             playAudio()
             task.spawn(function()
                 local ok, err = pcall(function()
-                    loadstring(game:HttpGet(
+                    runGithubScript(
                         "https://raw.githubusercontent.com/Zero0Star/Importantstuff/master/PANLT"
-                    ))()
+                    )
                 end)
-                if not ok then
-                    warn("[PANLT] Load failed: " .. tostring(err))
-                end
                 panltLoading = false
             end)
         end)
@@ -1743,10 +1989,10 @@ do
         }, 9)
 
         local cards = {}
-        local buttons = {MB, PB, CB2, UB}
-        local strokes = {S1, S2, S3, S4}
+        local buttons = {PB, MB, CB2, UB}
+        local strokes = {S2, S1, S3, S4}
         local subtitles = {
-            "01 / MINES", "02 / HOTEL", "03 / ARCHIVES", "04 / CHALLENGE",
+            "01 / HOTEL", "02 / MINES", "03 / ARCHIVES", "04 / CHALLENGE",
         }
         local sheenTransparency = NumberSequence.new({
             NumberSequenceKeypoint.new(0, 1),
@@ -2021,7 +2267,7 @@ do
             Position = UDim2.new(0.07, 0, 0, 103),
             Size = UDim2.new(0.86, 0, 1, -125),
             BackgroundTransparency = 1,
-            ScrollBarThickness = 3,
+            ScrollBarThickness = 5,
             ScrollBarImageColor3 = Theme.Gold,
             ScrollBarImageTransparency = 0.2,
             ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -2031,7 +2277,7 @@ do
             ZIndex = 5,
         })
         make("UIListLayout", authorScroll, {
-            Padding = UDim.new(0, 15),
+            Padding = UDim.new(0, 19),
             SortOrder = Enum.SortOrder.LayoutOrder,
         })
         make("UIPadding", authorScroll, {
@@ -2053,7 +2299,7 @@ do
         gradient(mobileAuthors, panelColors, 105)
         outline(mobileAuthors, 1, 0.42)
         make("UIListLayout", mobileAuthors, {
-            Padding = UDim.new(0, 14),
+            Padding = UDim.new(0, 18),
             SortOrder = Enum.SortOrder.LayoutOrder,
         })
         make("UIPadding", mobileAuthors, {
@@ -2078,7 +2324,7 @@ do
                     Size = UDim2.new(1, 0, 0, 25),
                     AutomaticSize = Enum.AutomaticSize.Y,
                     TextScaled = false,
-                    TextSize = 16,
+                    TextSize = 20,
                     TextWrapped = true,
                     TextYAlignment = Enum.TextYAlignment.Top,
                     TextColor3 = Theme.White,
@@ -2243,7 +2489,7 @@ do
                 button.Size = UDim2.new(0.96, 0, 0, cardHeight)
             end
             for _, row in ipairs(authorLabels) do
-                row.TextSize = compact and 16 or math.clamp(math.floor(authorWidth / 24), 14, 18)
+                row.TextSize = compact and 20 or math.clamp(math.floor(authorWidth / 16), 20, 24)
             end
             updateScrollCanvas()
         end
@@ -2313,15 +2559,1253 @@ do
 end
 
 
-whenBossTimeReady(function(success)
-    if not SG.Parent then return end
-    if not success then
-        SG:Destroy()
-        return
+local sceneModel
+local menuCamera
+local originalCamera
+local originalCameraType
+local originalCameraSubject
+local originalCameraCFrame
+local originalCameraFocus
+local originalCameraFieldOfView
+local menuRenderConnection
+local transitionBlack
+local menuExiting = false
+local menuTitleImage
+local menuCursorImage
+local menuCursorGui
+local menuStartButton
+local menuModePanel
+local menuBackButton
+local menuScrollButton
+local scrollOverlay
+local scrollPaper
+local scrollContentGroup
+local scrollCloseButton
+local menuSkyInstance
+local menuSkyCreated = false
+local originalSkyInstances = {}
+local originalSkiesCaptured = false
+local skyboxPartBackup
+local skyboxPartOriginalParent
+local skyboxPartOriginalPivot
+local skyboxPartOriginalCFrame
+local skyboxPartOriginalName
+local menuSkyFallbackModel
+local menuSkyFallbackRotation
+
+local function backupAndRemoveNativeSkyboxPart()
+    if skyboxPartBackup then return true end
+
+    local cameraContainer = workspace:FindFirstChild("Camera") or workspace.CurrentCamera
+    if not cameraContainer then return false end
+
+    local skyboxPart = cameraContainer:FindFirstChild("SkyboxPart", true)
+    if not skyboxPart then return false end
+
+    skyboxPartBackup = skyboxPart
+    skyboxPartOriginalParent = skyboxPart.Parent
+    skyboxPartOriginalName = skyboxPart.Name
+    skyboxPartOriginalPivot = nil
+    skyboxPartOriginalCFrame = nil
+
+    if skyboxPart:IsA("BasePart") then
+        skyboxPartOriginalCFrame = skyboxPart.CFrame
+    else
+        pcall(function()
+            skyboxPartOriginalPivot = skyboxPart:GetPivot()
+        end)
     end
-    SG.Enabled = true
-    if refreshPopupLayout then refreshPopupLayout() end
-    KJ4()
-    if SG.Parent and not startBossTimeMusic() then KJ5() end
+
+    local detached = pcall(function()
+        skyboxPart.Parent = nil
+    end)
+    if not detached or skyboxPart.Parent ~= nil then
+        skyboxPartBackup = nil
+        skyboxPartOriginalParent = nil
+        skyboxPartOriginalPivot = nil
+        skyboxPartOriginalCFrame = nil
+        skyboxPartOriginalName = nil
+        return false
+    end
+
+    return true
+end
+
+local function restoreNativeSkyboxPart()
+    if not skyboxPartBackup then return end
+
+    local restoreParent = skyboxPartOriginalParent
+    if not restoreParent or not restoreParent:IsDescendantOf(game) then
+        restoreParent = workspace:FindFirstChild("Camera") or workspace.CurrentCamera or workspace
+    end
+
+    local restored = pcall(function()
+        skyboxPartBackup.Name = skyboxPartOriginalName or "SkyboxPart"
+        skyboxPartBackup.Parent = restoreParent
+
+        if skyboxPartBackup:IsA("BasePart") and skyboxPartOriginalCFrame then
+            skyboxPartBackup.CFrame = skyboxPartOriginalCFrame
+        elseif skyboxPartOriginalPivot then
+            skyboxPartBackup:PivotTo(skyboxPartOriginalPivot)
+        end
+    end)
+
+    if restored then
+        skyboxPartBackup = nil
+        skyboxPartOriginalParent = nil
+        skyboxPartOriginalPivot = nil
+        skyboxPartOriginalCFrame = nil
+        skyboxPartOriginalName = nil
+    end
+end
+
+local function preserveOriginalSkies()
+    if originalSkiesCaptured then return end
+    originalSkiesCaptured = true
+    for _, child in ipairs(LightingService:GetChildren()) do
+        if child:IsA("Sky") then
+            table.insert(originalSkyInstances, {object = child, parent = child.Parent})
+            child.Parent = nil
+        end
+    end
+end
+
+local function applyMenuSky()
+    if menuSkyInstance and menuSkyInstance.Parent == LightingService then
+        backupAndRemoveNativeSkyboxPart()
+        return true
+    end
+
+    preserveOriginalSkies()
+
+    local replacementSky = Instance.new("Sky")
+    replacementSky.Name = "HardCoreStartMenuSky"
+    local faceAssets = {
+        SkyboxBk = "rbxassetid://108929045660200",
+        SkyboxDn = "rbxassetid://78646480540009",
+        SkyboxFt = "rbxassetid://90546017435179",
+        SkyboxLf = "rbxassetid://109838453114563",
+        SkyboxRt = "rbxassetid://94190734796082",
+        SkyboxUp = "rbxassetid://126944775797063",
+    }
+
+    for property, assetId in pairs(faceAssets) do
+        local ok, err = pcall(function()
+            replacementSky[property] = assetId
+        end)
+        if not ok then
+            replacementSky[property] = ""
+        end
+    end
+
+    replacementSky.SkyboxOrientation = Vector3.new(0, 0, 0)
+    replacementSky.MoonAngularSize = 11
+    replacementSky.MoonTextureId = "rbxasset://sky/moon.jpg"
+    replacementSky.StarCount = 3000
+    replacementSky.SunAngularSize = 21
+    replacementSky.SunTextureId = "rbxasset://sky/sun.jpg"
+    replacementSky.Parent = LightingService
+
+    menuSkyInstance = replacementSky
+    menuSkyCreated = true
+    backupAndRemoveNativeSkyboxPart()
+    return true
+end
+
+local function updateMenuSkyFollow(cameraCFrame)
+end
+
+local function restoreMenuSky()
+    if menuSkyInstance then
+        if menuSkyCreated and menuSkyInstance.Parent then
+            menuSkyInstance:Destroy()
+        end
+    end
+    menuSkyInstance = nil
+    menuSkyCreated = false
+
+    if menuSkyFallbackModel and menuSkyFallbackModel.Parent then
+        menuSkyFallbackModel:Destroy()
+    end
+    menuSkyFallbackModel = nil
+    menuSkyFallbackRotation = nil
+
+    for _, saved in ipairs(originalSkyInstances) do
+        if saved.object then
+            pcall(function()
+                saved.object.Parent = saved.parent or LightingService
+            end)
+        end
+    end
+    table.clear(originalSkyInstances)
+    originalSkiesCaptured = false
+    restoreNativeSkyboxPart()
+end
+
+local function loadStartMenuModel()
+    local objects
+    local loaded = pcall(function()
+        objects = game:GetObjects("rbxassetid://122941353973373")
+    end)
+
+    if (not loaded or type(objects) ~= "table" or #objects == 0) then
+        local fallbackOK, fallback = pcall(function()
+            return game:GetService("InsertService"):LoadAsset(122941353973373)
+        end)
+        if fallbackOK and fallback then
+            objects = {fallback}
+        end
+    end
+
+    if type(objects) ~= "table" or #objects == 0 then
+        return nil, nil, nil
+    end
+
+    local model
+    if #objects == 1 and objects[1]:IsA("Model") then
+        model = objects[1]
+    else
+        model = Instance.new("Model")
+        model.Name = "HardCoreStartMenuScene"
+        for _, object in ipairs(objects) do
+            if object:IsA("Folder") then
+                for _, child in ipairs(object:GetChildren()) do
+                    child.Parent = model
+                end
+                object:Destroy()
+            else
+                object.Parent = model
+            end
+        end
+    end
+
+    model.Name = "HardCoreStartMenuScene"
+    for _, descendant in ipairs(model:GetDescendants()) do
+        if descendant:IsA("Script") or descendant:IsA("LocalScript") or descendant:IsA("ModuleScript") then
+            descendant:Destroy()
+        elseif descendant:IsA("BasePart") then
+            descendant.Anchored = true
+        end
+    end
+
+    local pivotOK = pcall(function()
+        model:PivotTo(CFrame.new(0, -400, 0))
+    end)
+    if not pivotOK then
+        model:Destroy()
+        return nil, nil, nil
+    end
+
+    model.Parent = workspace
+    sceneModel = model
+    applyMenuSky()
+
+    local camera1 = model:FindFirstChild("Camera1", true)
+    local camera2 = model:FindFirstChild("Camera2", true)
+    if not camera1 or not camera1:IsA("BasePart") or not camera2 or not camera2:IsA("BasePart") then
+        return model, nil, nil
+    end
+
+    return model, camera1, camera2
+end
+
+local function setMenuCamera(camera1, camera2)
+    local camera = workspace.CurrentCamera
+    if not camera or not camera1 or not camera2 then return nil end
+
+    originalCamera = camera
+    originalCameraType = camera.CameraType
+    originalCameraSubject = camera.CameraSubject
+    originalCameraCFrame = camera.CFrame
+    originalCameraFocus = camera.Focus
+    originalCameraFieldOfView = camera.FieldOfView
+
+    camera.CameraType = Enum.CameraType.Scriptable
+    camera.CFrame = CFrame.lookAt(camera1.Position, camera2.Position)
+    camera.Focus = CFrame.new(camera2.Position)
+    menuCamera = camera
+
+    return CFrame.lookAt(camera1.Position, camera2.Position)
+end
+
+local function createStartMenu()
+    startMenuGui = Instance.new("ScreenGui")
+    startMenuGui.Name = "HardCoreStartMenu"
+    startMenuGui.ResetOnSpawn = false
+    startMenuGui.IgnoreGuiInset = true
+    startMenuGui.ScreenInsets = Enum.ScreenInsets.None
+    startMenuGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    startMenuGui.DisplayOrder = 500000
+    startMenuGui.Parent = playerGui
+
+    local touchOnly = UIS.TouchEnabled and not UIS.MouseEnabled
+    local root = Instance.new("Frame")
+    root.Name = "MenuRoot"
+    root.Size = UDim2.fromScale(1, 1)
+    root.BackgroundTransparency = 1
+    root.BorderSizePixel = 0
+    root.Parent = startMenuGui
+
+    menuTitleImage = Instance.new("ImageLabel")
+    menuTitleImage.Name = "StartMenuTitle"
+    menuTitleImage.AnchorPoint = Vector2.new(0.5, 0.5)
+    menuTitleImage.Position = touchOnly and UDim2.new(0.2, -1, 0.27, 0) or UDim2.new(0.2, -1, 0.27, 0)
+    menuTitleImage.Size = touchOnly and UDim2.new(0.58, 0, 0.13, 0) or UDim2.new(0.35, 0, 0.13, 0)
+    menuTitleImage.BackgroundTransparency = 1
+    menuTitleImage.Image = "rbxassetid://96795082386229"
+    menuTitleImage.ScaleType = Enum.ScaleType.Fit
+    menuTitleImage.ZIndex = 8
+    menuTitleImage.Parent = root
+
+    menuStartButton = Instance.new("ImageButton")
+    menuStartButton.Name = "StartButton"
+    menuStartButton.ScaleType = Enum.ScaleType.Fit
+    menuStartButton.AnchorPoint = Vector2.new(0.5, 0.5)
+    menuStartButton.Position = touchOnly and UDim2.new(0.46, 0, 0.79, 0) or UDim2.new(0.18, 0, 0.78, 0)
+    menuStartButton.Size = touchOnly and UDim2.fromOffset(390, 234) or UDim2.fromOffset(672, 354)
+    menuStartButton.BackgroundTransparency = 1
+    menuStartButton.Image = "rbxassetid://6996737505"
+    menuStartButton.ImageColor3 = Color3.new(1, 1, 1)
+    menuStartButton.ImageTransparency = 0
+    menuStartButton.AutoButtonColor = false
+    menuStartButton.Active = true
+    menuStartButton.Selectable = true
+    menuStartButton.ZIndex = 10
+    menuStartButton.Parent = root
+
+    local startScale = Instance.new("UIScale")
+    startScale.Scale = 1
+    startScale.Parent = menuStartButton
+
+    menuModePanel = Instance.new("Frame")
+    menuModePanel.Name = "ModeSelectionPanel"
+    menuModePanel.AnchorPoint = Vector2.new(0, 0.5)
+    menuModePanel.Position = UDim2.new(-0.58, 0, 0.56, 0)
+    menuModePanel.Size = UDim2.new(1 / 3, 0, touchOnly and 0.54 or 0.62, 0)
+    menuModePanel.BackgroundColor3 = Color3.new(0, 0, 0)
+    menuModePanel.BackgroundTransparency = 1
+    menuModePanel.BorderSizePixel = 0
+    menuModePanel.Visible = false
+    menuModePanel.ZIndex = 35
+    menuModePanel.Parent = root
+
+    local panelCorner = Instance.new("UICorner")
+    panelCorner.CornerRadius = UDim.new(0, 18)
+    panelCorner.Parent = menuModePanel
+
+    local panelStroke = Instance.new("UIStroke")
+    panelStroke.Color = Color3.fromRGB(255, 255, 255)
+    panelStroke.Thickness = 1
+    panelStroke.Transparency = 1
+    panelStroke.Parent = menuModePanel
+
+    local panelGradient = Instance.new("UIGradient")
+    panelGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(9, 16, 27)),
+        ColorSequenceKeypoint.new(0.55, Color3.fromRGB(16, 21, 30)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(30, 24, 18)),
+    })
+    panelGradient.Rotation = 90
+    panelGradient.Transparency = NumberSequence.new(1)
+    panelGradient.Parent = menuModePanel
+
+    local modeScroll = Instance.new("ScrollingFrame")
+    modeScroll.Name = "ModeButtons"
+    modeScroll.Position = UDim2.new(0, 0, 0.08, 0)
+    modeScroll.Size = UDim2.new(1, 0, 0.84, 0)
+    modeScroll.BackgroundTransparency = 1
+    modeScroll.BorderSizePixel = 0
+    modeScroll.ScrollBarThickness = touchOnly and 3 or 4
+    modeScroll.ScrollBarImageTransparency = 0.35
+    modeScroll.ScrollBarImageColor3 = Color3.fromRGB(235, 235, 235)
+    modeScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+    modeScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    modeScroll.ScrollingDirection = Enum.ScrollingDirection.Y
+    modeScroll.Active = true
+    modeScroll.Visible = true
+    modeScroll.ClipsDescendants = true
+    modeScroll.ZIndex = 41
+    modeScroll.Parent = menuModePanel
+
+    local modeList = Instance.new("UIListLayout")
+    local modeGap = touchOnly and 5 or 8
+    modeList.Padding = UDim.new(0, modeGap)
+    modeList.SortOrder = Enum.SortOrder.LayoutOrder
+    modeList.HorizontalAlignment = Enum.HorizontalAlignment.Left
+    modeList.Parent = modeScroll
+
+    local modePadding = Instance.new("UIPadding")
+    modePadding.PaddingTop = UDim.new(0, 6)
+    modePadding.PaddingBottom = UDim.new(0, 6)
+    modePadding.Parent = modeScroll
+
+    local modeButtons = {PB, MB, CB2, UB}
+    local modeEntries = {}
+    local modeNames = {"HOTEL", "MINES", "ARCHIVES", "CHALLENGE"}
+    local layoutCamera = workspace.CurrentCamera
+    local viewportWidth = layoutCamera and layoutCamera.ViewportSize.X or 1280
+    local viewportHeight = layoutCamera and layoutCamera.ViewportSize.Y or 720
+    local modeColumnWidth = viewportWidth / 3 * 0.86
+    local modeTextSize = math.clamp(
+        math.floor(modeColumnWidth / 5.8),
+        touchOnly and 20 or 36,
+        touchOnly and 32 or 64
+    )
+    local modeEntryHeight = modeTextSize + (touchOnly and 12 or 16)
+    local modePanelHeightScale = touchOnly and 0.54 or 0.62
+    local modeScrollHeight = viewportHeight * modePanelHeightScale * 0.84
+    local modeContentHeight = modeEntryHeight * #modeButtons + modeGap * (#modeButtons - 1) + 12
+    local modeTopPadding = math.max(6, math.floor((modeScrollHeight - modeContentHeight) / 2))
+    modePadding.PaddingTop = UDim.new(0, modeTopPadding)
+    local modePanelTargetX = 0.04
+
+    for index, button in ipairs(modeButtons) do
+        local captionText = modeNames[index]
+        button.Parent = nil
+        button.Name = "ModeTextButton" .. index
+        button.LayoutOrder = index
+        button.AnchorPoint = Vector2.new(0, 0.5)
+        button.Size = UDim2.new(0, 0, 0, modeTextSize + 8)
+        button.AutomaticSize = Enum.AutomaticSize.X
+        button.Position = UDim2.new(-0.48, 0, 0.5, 0)
+        button.BackgroundTransparency = 1
+        button.BackgroundColor3 = Color3.new(0, 0, 0)
+        button.BorderSizePixel = 0
+        button.Text = captionText
+        button.TextTransparency = 1
+        button.TextColor3 = Color3.fromRGB(255, 255, 255)
+        button.FontFace = CF
+        button.TextSize = modeTextSize
+        button.TextScaled = false
+        button.TextWrapped = false
+        button.TextStrokeTransparency = 1
+        button.TextXAlignment = Enum.TextXAlignment.Left
+        button.TextYAlignment = Enum.TextYAlignment.Center
+        button.TextTruncate = Enum.TextTruncate.None
+        button.RichText = false
+        button.AutoLocalize = false
+        button.AutoButtonColor = false
+        button.ClipsDescendants = false
+        button.Visible = true
+        button.Active = true
+        button.Selectable = true
+        button.ZIndex = 122
+
+        local retainedScale = button:FindFirstChildOfClass("UIScale")
+        for _, child in ipairs(button:GetChildren()) do
+            if child ~= retainedScale then
+                child:Destroy()
+            end
+        end
+        if not retainedScale then
+            retainedScale = Instance.new("UIScale")
+            retainedScale.Parent = button
+        end
+        retainedScale.Scale = 1
+
+        local textGradient = Instance.new("UIGradient")
+        textGradient.Name = "ModeTextRedGradient"
+        textGradient.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(92, 0, 8)),
+            ColorSequenceKeypoint.new(0.24, Color3.fromRGB(255, 42, 52)),
+            ColorSequenceKeypoint.new(0.5, Color3.fromRGB(125, 0, 12)),
+            ColorSequenceKeypoint.new(0.76, Color3.fromRGB(255, 58, 68)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(75, 0, 8)),
+        })
+        textGradient.Rotation = 0
+        textGradient.Offset = Vector2.new(-1, 0)
+        textGradient.Parent = button
+        local textGradientTween = TweenService:Create(
+            textGradient,
+            TweenInfo.new(2.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+            {Offset = Vector2.new(1, 0)}
+        )
+        textGradientTween:Play()
+
+        local entry = Instance.new("Frame")
+        entry.Name = "ModeTextEntry" .. index
+        entry.Size = UDim2.new(1, 0, 0, modeEntryHeight)
+        entry.BackgroundTransparency = 1
+        entry.BorderSizePixel = 0
+        entry.LayoutOrder = index
+        entry.ClipsDescendants = false
+        entry.Visible = true
+        entry.ZIndex = 121
+        entry.Parent = modeScroll
+
+        button.Parent = entry
+        table.insert(modeEntries, entry)
+
+
+        if not touchOnly then
+            button.MouseEnter:Connect(function()
+                TweenService:Create(retainedScale, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Scale = 1.07}):Play()
+                TweenService:Create(button, TweenInfo.new(0.16), {TextColor3 = Color3.fromRGB(255, 205, 205)}):Play()
+            end)
+            button.MouseLeave:Connect(function()
+                TweenService:Create(retainedScale, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Scale = 1}):Play()
+                TweenService:Create(button, TweenInfo.new(0.16), {TextColor3 = Color3.fromRGB(255, 255, 255)}):Play()
+            end)
+        end
+    end
+
+    modeScroll.AutomaticCanvasSize = Enum.AutomaticSize.None
+    modeScroll.CanvasSize = UDim2.new(0, 0, 0,
+        modeEntryHeight * #modeButtons + modeGap * (#modeButtons - 1) + modeTopPadding + 6)
+    modeScroll.CanvasPosition = Vector2.new(0, 0)
+    modeScroll.ScrollingEnabled = true
+
+    menuBackButton = Instance.new("ImageButton")
+    menuBackButton.Name = "ReturnToGame"
+    menuBackButton.ScaleType = Enum.ScaleType.Fit
+    menuBackButton.AnchorPoint = Vector2.new(1, 0)
+    menuBackButton.Position = UDim2.new(1, -18, 0, 18)
+    menuBackButton.Size = touchOnly and UDim2.fromOffset(48, 48) or UDim2.fromOffset(58, 58)
+    menuBackButton.BackgroundTransparency = 1
+    menuBackButton.Image = "rbxassetid://91268566417218"
+    menuBackButton.ImageColor3 = Color3.new(1, 1, 1)
+    menuBackButton.ImageTransparency = 0
+    menuBackButton.AutoButtonColor = false
+    menuBackButton.Visible = true
+    menuBackButton.ZIndex = 20
+    menuBackButton.Parent = root
+
+    local backScale = Instance.new("UIScale")
+    backScale.Scale = 1
+    backScale.Parent = menuBackButton
+
+    menuScrollButton = Instance.new("ImageButton")
+    menuScrollButton.Name = "ChangelogCreditsButton"
+    menuScrollButton.AnchorPoint = Vector2.new(1, 0)
+    menuScrollButton.Position = touchOnly and UDim2.new(1, -76, 0, 18) or UDim2.new(1, -90, 0, 18)
+    menuScrollButton.Size = touchOnly and UDim2.fromOffset(44, 44) or UDim2.fromOffset(52, 52)
+    menuScrollButton.BackgroundTransparency = 1
+    menuScrollButton.Image = "rbxassetid://129698102"
+    menuScrollButton.ImageTransparency = 1
+    menuScrollButton.AutoButtonColor = false
+    menuScrollButton.Visible = false
+    menuScrollButton.ZIndex = 24
+    menuScrollButton.Parent = root
+
+    local scrollButtonScale = Instance.new("UIScale")
+    scrollButtonScale.Parent = menuScrollButton
+
+    scrollOverlay = Instance.new("Frame")
+    scrollOverlay.Name = "ChangelogCreditsOverlay"
+    scrollOverlay.Size = UDim2.fromScale(1, 1)
+    scrollOverlay.BackgroundTransparency = 1
+    scrollOverlay.Active = false
+    scrollOverlay.Visible = false
+    scrollOverlay.ZIndex = 200
+    scrollOverlay.Parent = root
+
+    scrollPaper = Instance.new("ImageLabel")
+    scrollPaper.Name = "ChangelogScrollPaper"
+    scrollPaper.AnchorPoint = Vector2.new(0.5, 0.5)
+    scrollPaper.Position = UDim2.fromScale(0.5, 0.5)
+    scrollPaper.Size = touchOnly and UDim2.new(0.70, 0, 0.48, 0) or UDim2.new(0.46, 0, 0.68, 0)
+    scrollPaper.BackgroundTransparency = 1
+    scrollPaper.Image = "rbxassetid://77803832652897"
+    scrollPaper.ImageTransparency = 1
+    scrollPaper.ScaleType = Enum.ScaleType.Fit
+    scrollPaper.ZIndex = 51
+    scrollPaper.Parent = scrollOverlay
+
+    scrollContentGroup = Instance.new("CanvasGroup")
+    scrollContentGroup.Name = "ScrollPageContent"
+    scrollContentGroup.AnchorPoint = Vector2.new(0.5, 0.5)
+    scrollContentGroup.Position = UDim2.fromScale(0.5, 0.5)
+    scrollContentGroup.Size = scrollPaper.Size
+    scrollContentGroup.BackgroundTransparency = 1
+    scrollContentGroup.GroupTransparency = 1
+    scrollContentGroup.ZIndex = 52
+    scrollContentGroup.Parent = scrollOverlay
+
+    local scrollVersion = Instance.new("TextLabel")
+    scrollVersion.Name = "ScrollVersion"
+    scrollVersion.AnchorPoint = Vector2.new(0.5, 0)
+    scrollVersion.Position = UDim2.new(0.5, 0, 0.105, 0)
+    scrollVersion.Size = UDim2.new(0.68, 0, 0.075, 0)
+    scrollVersion.BackgroundTransparency = 1
+    scrollVersion.FontFace = ScrollFont
+    scrollVersion.Text = "HardCore V10.7.2"
+    scrollVersion.TextColor3 = Color3.fromRGB(65, 49, 35)
+    scrollVersion.TextScaled = true
+    scrollVersion.TextXAlignment = Enum.TextXAlignment.Center
+    scrollVersion.ZIndex = 53
+    scrollVersion.Parent = scrollContentGroup
+
+    local scrollVersionLimit = Instance.new("UITextSizeConstraint")
+    scrollVersionLimit.MinTextSize = 18
+    scrollVersionLimit.MaxTextSize = 30
+    scrollVersionLimit.Parent = scrollVersion
+
+    local scrollFrame = Instance.new("ScrollingFrame")
+    scrollFrame.Name = "ChangelogAndCreditsScroll"
+    scrollFrame.Position = UDim2.new(0.17, 0, 0.215, 0)
+    scrollFrame.Size = UDim2.new(0.66, 0, 0.625, 0)
+    scrollFrame.BackgroundTransparency = 1
+    scrollFrame.BorderSizePixel = 0
+    scrollFrame.ScrollBarThickness = touchOnly and 3 or 5
+    scrollFrame.VerticalScrollBarPosition = Enum.VerticalScrollBarPosition.Left
+    scrollFrame.ScrollBarImageColor3 = Color3.fromRGB(91, 78, 66)
+    scrollFrame.ScrollBarImageTransparency = 0.28
+    scrollFrame.ScrollingDirection = Enum.ScrollingDirection.Y
+    scrollFrame.AutomaticCanvasSize = Enum.AutomaticSize.None
+    scrollFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+    scrollFrame.ScrollingEnabled = true
+    scrollFrame.ElasticBehavior = Enum.ElasticBehavior.WhenScrollable
+    scrollFrame.Active = true
+    scrollFrame.ZIndex = 54
+    scrollFrame.Parent = scrollContentGroup
+
+    local scrollContent = Instance.new("Frame")
+    scrollContent.Name = "ScrollContent"
+    scrollContent.Size = UDim2.new(1, -12, 0, 0)
+    scrollContent.AutomaticSize = Enum.AutomaticSize.Y
+    scrollContent.BackgroundTransparency = 1
+    scrollContent.Parent = scrollFrame
+
+    local scrollList = Instance.new("UIListLayout")
+    scrollList.Padding = UDim.new(0, 6)
+    scrollList.SortOrder = Enum.SortOrder.LayoutOrder
+    scrollList.Parent = scrollContent
+
+    local scrollPadding = Instance.new("UIPadding")
+    scrollPadding.PaddingTop = UDim.new(0, 4)
+    scrollPadding.PaddingBottom = UDim.new(0, 20)
+    scrollPadding.PaddingLeft = UDim.new(0, 12)
+    scrollPadding.PaddingRight = UDim.new(0, 4)
+    scrollPadding.Parent = scrollContent
+
+    local function updateCreditsCanvas()
+        if not scrollFrame.Parent or not scrollList.Parent then return end
+        local contentHeight = scrollList.AbsoluteContentSize.Y
+            + scrollPadding.PaddingTop.Offset
+            + scrollPadding.PaddingBottom.Offset + 8
+        scrollFrame.CanvasSize = UDim2.new(0, 0, 0, contentHeight)
+    end
+    scrollList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updateCreditsCanvas)
+    scrollFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateCreditsCanvas)
+
+    local function addScrollText(name, text, order, size, color, bold)
+        local label = Instance.new("TextLabel")
+        label.Name = name
+        label.LayoutOrder = order
+        label.Size = UDim2.new(1, 0, 0, 0)
+        label.AutomaticSize = Enum.AutomaticSize.Y
+        label.BackgroundTransparency = 1
+        label.FontFace = ScrollFont
+        label.Text = text
+        label.TextSize = size
+        label.TextColor3 = color
+        label.TextWrapped = true
+        label.TextXAlignment = Enum.TextXAlignment.Left
+        label.TextYAlignment = Enum.TextYAlignment.Top
+        label.TextStrokeTransparency = 1
+        label.RichText = false
+        label.ZIndex = 55
+        label.Parent = scrollContent
+        return label
+    end
+
+    addScrollText("ChangelogHeading", "CHANGELOG", 1, 20, Color3.fromRGB(57, 45, 35), true)
+    addScrollText("ChangelogBody", "V10.7.2\nFixed some bugs, Christmas has arrived, and all the updates will be gradually released later.", 2, touchOnly and 14 or 16, Color3.fromRGB(74, 61, 49), false)
+    addScrollText("CreditsHeading", "CREDITS", 3, 24, Color3.fromRGB(57, 45, 35), true)
+    local creditsBody = addScrollText("CreditsBody", "Original Author: Noonie & Ping\nVersion Opener: Pyxl [Hatsune Miku]\nSources Some Textures/Audio: Hardcore reignites & SCP & The Foundation\nEarly Authors: Fox-55 & Jollis & MR.KEY\nCurrent Author: HeavenNow & Number303\nSpecial Thanks: Opinions and submissions from all creators\nThanks for playing!", 4, touchOnly and 20 or 22, Color3.fromRGB(74, 61, 49), false)
+    creditsBody.TextYAlignment = Enum.TextYAlignment.Top
+    updateCreditsCanvas()
+
+    scrollCloseButton = Instance.new("ImageButton")
+    scrollCloseButton.Name = "CloseChangelogCredits"
+    scrollCloseButton.AnchorPoint = Vector2.new(1, 0)
+    scrollCloseButton.Position = UDim2.new(0.91, 0, 0.055, 0)
+    scrollCloseButton.Size = touchOnly and UDim2.fromOffset(30, 30) or UDim2.fromOffset(36, 36)
+    scrollCloseButton.BackgroundTransparency = 1
+    scrollCloseButton.Image = "rbxassetid://91268566417218"
+    scrollCloseButton.ImageTransparency = 1
+    scrollCloseButton.AutoButtonColor = false
+    scrollCloseButton.ZIndex = 60
+    scrollCloseButton.Parent = scrollContentGroup
+
+    local scrollCloseScale = Instance.new("UIScale")
+    scrollCloseScale.Parent = scrollCloseButton
+
+    local function playScrollAudio()
+        local sound = Instance.new("Sound")
+        sound.Name = "HardCoreScrollAudio"
+        sound.SoundId = "rbxassetid://9117231552"
+        sound.Volume = 1
+        sound.PlaybackSpeed = 1
+        sound.Parent = SoundService
+        sound.Ended:Connect(function()
+            sound:Destroy()
+        end)
+        sound:Play()
+    end
+
+    local function openScrollPage()
+        if scrollPageOpen or menuExiting then return end
+        scrollPageOpen = true
+        playScrollAudio()
+        menuBackButton.Visible = false
+        menuScrollButton.Visible = false
+        modeScroll.Visible = false
+        scrollOverlay.Visible = true
+        scrollPaper.ImageTransparency = 1
+        scrollContentGroup.GroupTransparency = 1
+        scrollCloseButton.ImageTransparency = 1
+        TweenService:Create(scrollPaper, TweenInfo.new(0.38, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {ImageTransparency = 0}):Play()
+        TweenService:Create(scrollContentGroup, TweenInfo.new(0.42, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {GroupTransparency = 0}):Play()
+        TweenService:Create(scrollCloseButton, TweenInfo.new(0.36, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {ImageTransparency = 0}):Play()
+    end
+
+    closeScrollPage = function()
+        if not scrollPageOpen or menuExiting then return end
+        scrollPageOpen = false
+        playScrollAudio()
+        scrollCloseButton.Active = false
+        TweenService:Create(scrollPaper, TweenInfo.new(0.34, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {ImageTransparency = 1}):Play()
+        TweenService:Create(scrollContentGroup, TweenInfo.new(0.34, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {GroupTransparency = 1}):Play()
+        TweenService:Create(scrollCloseButton, TweenInfo.new(0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {ImageTransparency = 1}):Play()
+        task.delay(0.38, function()
+            if not scrollOverlay or not scrollOverlay.Parent then return end
+            scrollOverlay.Visible = false
+            scrollCloseButton.Active = true
+            if not menuExiting and menuBackButton and menuBackButton.Parent then
+                menuBackButton.Visible = true
+                menuScrollButton.Visible = true
+                if menuModePanel and menuModePanel.Visible and modeScroll then
+                    modeScroll.Visible = true
+                end
+            end
+        end)
+    end
+
+    menuScrollButton.Activated:Connect(openScrollPage)
+    scrollCloseButton.Activated:Connect(function()
+        if closeScrollPage then closeScrollPage() end
+    end)
+
+    if not touchOnly then
+        menuScrollButton.MouseEnter:Connect(function()
+            TweenService:Create(scrollButtonScale, TweenInfo.new(0.16), {Scale = 1.08}):Play()
+        end)
+        menuScrollButton.MouseLeave:Connect(function()
+            TweenService:Create(scrollButtonScale, TweenInfo.new(0.16), {Scale = 1}):Play()
+        end)
+        scrollCloseButton.MouseEnter:Connect(function()
+            TweenService:Create(scrollCloseScale, TweenInfo.new(0.16), {Scale = 1.08}):Play()
+        end)
+        scrollCloseButton.MouseLeave:Connect(function()
+            TweenService:Create(scrollCloseScale, TweenInfo.new(0.16), {Scale = 1}):Play()
+        end)
+    end
+
+    local auxiliaryRings = {}
+    for index = 1, 3 do
+        local ring = Instance.new("ImageLabel")
+        ring.Name = "AuxiliaryPanelRotatingRing" .. index
+        ring.AnchorPoint = Vector2.new(0.5, 0.5)
+        ring.Position = UDim2.new(0.96, -24, 0.95, -24)
+        ring.Size = UDim2.fromOffset(68 + index * 24, 68 + index * 24)
+        ring.BackgroundTransparency = 1
+        ring.Image = "rbxassetid://71699565716993"
+        ring.ImageColor3 = Color3.fromRGB(255, 235, 189)
+        ring.ImageTransparency = 0.18 + (index - 1) * 0.12
+        ring.ScaleType = Enum.ScaleType.Fit
+        ring.ZIndex = 11 + index
+        ring.Parent = root
+        table.insert(auxiliaryRings, {
+            object = ring,
+            speed = index == 2 and -15 or (index == 3 and 11 or 20),
+            phase = index * 37,
+        })
+    end
+
+    local assistButton = Instance.new("ImageButton")
+    assistButton.Name = "AuxiliaryPanel"
+    assistButton.ScaleType = Enum.ScaleType.Fit
+    assistButton.AnchorPoint = Vector2.new(1, 1)
+    assistButton.Position = UDim2.new(0.96, 0, 0.95, 0)
+    assistButton.Size = UDim2.fromOffset(48, 48)
+    assistButton.BackgroundTransparency = 1
+    assistButton.Image = "rbxassetid://138986094998542"
+    assistButton.ImageColor3 = Color3.fromRGB(255, 235, 189)
+    assistButton.AutoButtonColor = false
+    assistButton.ZIndex = 15
+    assistButton.Parent = root
+
+    local assistLabel = Instance.new("TextLabel")
+    assistLabel.Name = "AuxiliaryPanelCaption"
+    assistLabel.AnchorPoint = Vector2.new(1, 1)
+    assistLabel.Position = UDim2.new(0.96, 0, 0.965, 0)
+    assistLabel.Size = UDim2.fromOffset(160, 20)
+    assistLabel.BackgroundTransparency = 1
+    assistLabel.FontFace = InterfaceFont
+    assistLabel.Text = "Auxiliary Panel"
+    assistLabel.TextColor3 = Color3.fromRGB(255, 235, 189)
+    assistLabel.TextSize = 12
+    assistLabel.TextXAlignment = Enum.TextXAlignment.Right
+    assistLabel.ZIndex = 15
+    assistLabel.Parent = root
+
+    transitionBlack = Instance.new("Frame")
+    transitionBlack.Name = "ReturnFade"
+    transitionBlack.Size = UDim2.fromScale(1, 1)
+    transitionBlack.Position = UDim2.fromScale(0, 0)
+    transitionBlack.BackgroundColor3 = Color3.new(0, 0, 0)
+    transitionBlack.BackgroundTransparency = 1
+    transitionBlack.BorderSizePixel = 0
+    transitionBlack.Active = false
+    transitionBlack.ZIndex = 1000
+    transitionBlack.Parent = root
+
+    local cursorEnabled = UIS.MouseEnabled and not touchOnly
+    if cursorEnabled then
+        menuCursorGui = Instance.new("ScreenGui")
+        menuCursorGui.Name = "HardCoreTopmostCursor"
+        menuCursorGui.ResetOnSpawn = false
+        menuCursorGui.IgnoreGuiInset = true
+        menuCursorGui.ScreenInsets = Enum.ScreenInsets.None
+        menuCursorGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+        menuCursorGui.DisplayOrder = 999999
+        menuCursorGui.Parent = playerGui
+
+        menuCursorImage = Instance.new("ImageLabel")
+        menuCursorImage.Name = "CustomImageCursor"
+        menuCursorImage.AnchorPoint = Vector2.new(0.5, 0.5)
+        menuCursorImage.Size = UDim2.fromOffset(84, 84)
+        menuCursorImage.BackgroundTransparency = 1
+        menuCursorImage.Image = "rbxassetid://7288821436"
+        menuCursorImage.ScaleType = Enum.ScaleType.Fit
+        menuCursorImage.ZIndex = 10000
+        menuCursorImage.Parent = menuCursorGui
+        unlockMouseForDoors()
+    end
+
+    local assistLoading = false
+    assistButton.Activated:Connect(function()
+        playAudio()
+        if assistLoading then return end
+        assistLoading = true
+        task.spawn(function()
+            pcall(function()
+                runGithubScript("https://raw.githubusercontent.com/Zero0Star/Importantstuff/master/PANLT")
+            end)
+            assistLoading = false
+        end)
+    end)
+
+    if not touchOnly then
+        menuStartButton.MouseEnter:Connect(function()
+            TweenService:Create(startScale, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                Scale = 1.08,
+            }):Play()
+            TweenService:Create(menuStartButton, TweenInfo.new(0.2), {
+                ImageColor3 = Color3.fromRGB(255, 150, 160),
+                ImageTransparency = 0.08,
+            }):Play()
+        end)
+
+        menuStartButton.MouseLeave:Connect(function()
+            TweenService:Create(startScale, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                Scale = 1,
+            }):Play()
+            TweenService:Create(menuStartButton, TweenInfo.new(0.2), {
+                ImageColor3 = Color3.new(1, 1, 1),
+                ImageTransparency = 0,
+            }):Play()
+        end)
+
+        menuBackButton.MouseEnter:Connect(function()
+            TweenService:Create(backScale, TweenInfo.new(0.18), {Scale = 1.08}):Play()
+            TweenService:Create(menuBackButton, TweenInfo.new(0.18), {
+                ImageColor3 = Color3.fromRGB(255, 220, 220),
+            }):Play()
+        end)
+
+        menuBackButton.MouseLeave:Connect(function()
+            TweenService:Create(backScale, TweenInfo.new(0.18), {Scale = 1}):Play()
+            TweenService:Create(menuBackButton, TweenInfo.new(0.18), {
+                ImageColor3 = Color3.new(1, 1, 1),
+            }):Play()
+        end)
+    end
+
+    local function showModeSelection()
+        if not startMenuActive or not menuStartButton.Active or menuExiting then return end
+        playAudio()
+        menuStartButton.Active = false
+        local press = TweenService:Create(startScale, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+            Scale = 0.94,
+        })
+        press:Play()
+        press.Completed:Wait()
+        TweenService:Create(startScale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+            Scale = 1,
+        }):Play()
+        TweenService:Create(menuStartButton, TweenInfo.new(0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+            ImageTransparency = 1,
+        }):Play()
+        task.wait(0.2)
+        menuStartButton.Visible = false
+        menuModePanel.Visible = true
+        menuModePanel.Position = UDim2.new(-0.58, 0, 0.5, 0)
+        menuModePanel.ZIndex = 110
+        menuModePanel.Active = true
+        menuBackButton.Visible = true
+        menuScrollButton.Visible = true
+        TweenService:Create(menuBackButton, TweenInfo.new(0.28, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
+            ImageTransparency = 0,
+        }):Play()
+        TweenService:Create(menuScrollButton, TweenInfo.new(0.28, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
+            ImageTransparency = 0,
+        }):Play()
+        modeScroll.Visible = true
+        modeScroll.Active = true
+        modeScroll.ZIndex = 118
+        modeScroll.CanvasPosition = Vector2.new(0, 0)
+        modeScroll.ClipsDescendants = true
+
+
+        for index, button in ipairs(modeButtons) do
+            local entry = modeEntries[index]
+            if entry then
+                entry.Visible = true
+                entry.ZIndex = 121
+                entry.Position = UDim2.new(0, 0, 0, 0)
+            end
+            button.Parent = entry
+            button.Visible = true
+            button.Active = true
+            button.Selectable = true
+            button.ZIndex = 122
+            button.Size = UDim2.new(0, 0, 0, modeTextSize + 8)
+            button.AutomaticSize = Enum.AutomaticSize.X
+            button.AnchorPoint = Vector2.new(0, 0.5)
+            button.TextXAlignment = Enum.TextXAlignment.Left
+            button.TextYAlignment = Enum.TextYAlignment.Center
+            button.Position = UDim2.new(-0.48, 0, 0.5, 0)
+            button.Text = modeNames[index]
+            button.TextTransparency = 1
+            button.TextColor3 = Color3.fromRGB(255, 255, 255)
+            button.TextStrokeTransparency = 1
+            button.FontFace = CF
+            button.TextSize = modeTextSize
+            button.TextScaled = false
+            button.BackgroundTransparency = 1
+            button.TextXAlignment = Enum.TextXAlignment.Left
+            button.TextYAlignment = Enum.TextYAlignment.Center
+            button.TextWrapped = false
+            button.TextScaled = false
+            button.AutomaticSize = Enum.AutomaticSize.X
+        end
+
+        TweenService:Create(menuModePanel, TweenInfo.new(0.48, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+            Position = UDim2.new(modePanelTargetX, 0, 0.5, 0),
+        }):Play()
+
+        for index, button in ipairs(modeButtons) do
+            task.delay((index - 1) * 0.09, function()
+                if menuExiting or not button.Parent or not menuModePanel.Visible then return end
+                button.Visible = true
+                local tween = TweenService:Create(button,
+                    TweenInfo.new(0.42, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+                        Position = UDim2.new(0, 0, 0.5, 0),
+                        TextTransparency = 0,
+                        TextStrokeTransparency = 1,
+                    })
+                tween:Play()
+            end)
+        end
+
+        task.delay(1.1, function()
+            if menuExiting or not menuModePanel or not menuModePanel.Parent or not menuModePanel.Visible then return end
+            modeScroll.Visible = true
+            for index, button in ipairs(modeButtons) do
+                local entry = modeEntries[index]
+                if entry and entry.Parent then entry.Visible = true end
+                if button and button.Parent then
+                    button.Visible = true
+                    button.Active = true
+                    button.AnchorPoint = Vector2.new(0, 0.5)
+                    button.Position = UDim2.new(0, 0, 0.5, 0)
+                    button.TextXAlignment = Enum.TextXAlignment.Left
+                    button.TextYAlignment = Enum.TextYAlignment.Center
+                    button.AutomaticSize = Enum.AutomaticSize.X
+                    button.TextWrapped = false
+                    button.Text = modeNames[index]
+                    button.TextTransparency = 0
+                    button.TextColor3 = Color3.fromRGB(255, 255, 255)
+                    button.TextStrokeTransparency = 1
+                    button.FontFace = CF
+                    button.TextSize = modeTextSize
+                    button.TextScaled = false
+                    button.ZIndex = 122
+                end
+            end
+        end)
+    end
+
+    menuStartButton.Activated:Connect(showModeSelection)
+    menuBackButton.Activated:Connect(function()
+        playAudio()
+        if exitStartMenu then
+            task.spawn(exitStartMenu)
+        end
+    end)
+
+    local baseCameraCFrame
+
+    if menuRenderConnection then
+        menuRenderConnection:Disconnect()
+        menuRenderConnection = nil
+    end
+
+    local camera1 = sceneModel and sceneModel:FindFirstChild("Camera1", true)
+    local camera2 = sceneModel and sceneModel:FindFirstChild("Camera2", true)
+    if camera1 and camera1:IsA("BasePart") and camera2 and camera2:IsA("BasePart") then
+        baseCameraCFrame = setMenuCamera(camera1, camera2)
+    end
+
+    local smoothMouse = Vector2.new(0, 0)
+    menuRenderConnection = RunService.RenderStepped:Connect(function(dt)
+        if not startMenuGui or not startMenuGui.Parent then return end
+        local elapsed = os.clock()
+
+        if menuTitleImage and menuTitleImage.Parent then
+            menuTitleImage.Rotation = math.sin(elapsed * 0.58) * 0.55
+        end
+
+        if menuCamera and baseCameraCFrame then
+            local desired = Vector2.new(0, 0)
+            if UIS.MouseEnabled and not touchOnly then
+                local mousePosition = UIS:GetMouseLocation()
+                local viewport = menuCamera.ViewportSize
+                if viewport.X > 0 and viewport.Y > 0 then
+                    desired = Vector2.new(
+                        math.clamp((mousePosition.X / viewport.X - 0.5) * 2, -1, 1),
+                        math.clamp((mousePosition.Y / viewport.Y - 0.5) * 2, -1, 1)
+                    )
+                end
+            end
+            smoothMouse = smoothMouse:Lerp(desired, math.clamp(dt * 4.2, 0, 1))
+            local idleOffset = Vector3.new(
+                math.sin(elapsed * 0.73) * 0.032 + math.sin(elapsed * 2.1) * 0.004,
+                math.cos(elapsed * 0.57) * 0.024 + math.sin(elapsed * 1.7) * 0.003,
+                math.sin(elapsed * 0.41) * 0.012
+            )
+            local yaw = -smoothMouse.X * math.rad(2.65)
+                + math.sin(elapsed * 0.31) * math.rad(1.08)
+                + math.sin(elapsed * 0.83) * math.rad(0.20)
+                + math.sin(elapsed * 1.7) * math.rad(0.10)
+            local pitch = -smoothMouse.Y * math.rad(2.05)
+                + math.sin(elapsed * 0.24) * math.rad(0.82)
+                + math.cos(elapsed * 0.69) * math.rad(0.17)
+                + math.sin(elapsed * 1.31) * math.rad(0.09)
+            local roll = math.sin(elapsed * 0.27) * math.rad(0.17)
+                + math.cos(elapsed * 1.1) * math.rad(0.045)
+            workspace.CurrentCamera = menuCamera
+            menuCamera.CameraType = Enum.CameraType.Scriptable
+            menuCamera.CFrame = baseCameraCFrame * CFrame.new(idleOffset) * CFrame.Angles(pitch, yaw, roll)
+            updateMenuSkyFollow(menuCamera.CFrame)
+            if camera2 and camera2.Parent then
+                menuCamera.Focus = CFrame.new(camera2.Position)
+            end
+        elseif workspace.CurrentCamera then
+            updateMenuSkyFollow(workspace.CurrentCamera.CFrame)
+        end
+
+        for _, ringData in ipairs(auxiliaryRings) do
+            if ringData.object and ringData.object.Parent then
+                ringData.object.Rotation = (elapsed * ringData.speed + ringData.phase) % 360
+            end
+        end
+
+        if menuCursorImage and menuCursorImage.Parent then
+            local mousePosition = UIS:GetMouseLocation()
+            menuCursorImage.Position = UDim2.fromOffset(mousePosition.X, mousePosition.Y)
+        end
+    end)
+
+    startMenuActive = true
+    if cursorEnabled then
+        enforceMouseUnlock()
+    end
+end
+
+exitStartMenu = function()
+    if menuExiting or not startMenuGui or not startMenuGui.Parent then return end
+    menuExiting = true
+    startMenuActive = false
+    scrollPageOpen = false
+    if menuModePanel then menuModePanel.Visible = false end
+    if scrollOverlay then scrollOverlay.Visible = false end
+    if menuTitleImage then menuTitleImage.Visible = false end
+    if menuStartButton then menuStartButton.Visible = false end
+    if menuCursorImage and menuCursorImage.Parent then
+        menuCursorImage.Visible = false
+    end
+    stopMouseUnlock()
+
+    if transitionBlack and transitionBlack.Parent then
+        transitionBlack.Visible = true
+        transitionBlack.Active = true
+        local fadeIn = TweenService:Create(transitionBlack,
+            TweenInfo.new(0.52, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                BackgroundTransparency = 0,
+            })
+        fadeIn:Play()
+        fadeIn.Completed:Wait()
+    else
+        task.wait(0.55)
+    end
+
+    local blackoutGui = Instance.new("ScreenGui")
+    blackoutGui.Name = "HardCoreReturnBlackout"
+    blackoutGui.ResetOnSpawn = false
+    blackoutGui.IgnoreGuiInset = true
+    blackoutGui.ScreenInsets = Enum.ScreenInsets.None
+    blackoutGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    blackoutGui.DisplayOrder = 1000000
+    blackoutGui.Parent = playerGui
+
+    if transitionBlack then
+        transitionBlack.Parent = blackoutGui
+        transitionBlack.AnchorPoint = Vector2.new(0, 0)
+        transitionBlack.Position = UDim2.fromScale(0, 0)
+        transitionBlack.Size = UDim2.fromScale(1, 1)
+        transitionBlack.ZIndex = 10000
+        transitionBlack.BackgroundTransparency = 0
+        transitionBlack.Visible = true
+        transitionBlack.Active = true
+    else
+        transitionBlack = Instance.new("Frame")
+        transitionBlack.Name = "ReturnFade"
+        transitionBlack.Size = UDim2.fromScale(1, 1)
+        transitionBlack.BackgroundColor3 = Color3.new(0, 0, 0)
+        transitionBlack.BackgroundTransparency = 0
+        transitionBlack.BorderSizePixel = 0
+        transitionBlack.Active = true
+        transitionBlack.ZIndex = 10000
+        transitionBlack.Parent = blackoutGui
+    end
+
+    if menuRenderConnection then
+        menuRenderConnection:Disconnect()
+        menuRenderConnection = nil
+    end
+    if popupRenderConnection then
+        popupRenderConnection:Disconnect()
+        popupRenderConnection = nil
+    end
+    if popupInputConnection then
+        popupInputConnection:Disconnect()
+        popupInputConnection = nil
+    end
+
+    removeCustomCursor()
+    if menuCursorGui and menuCursorGui.Parent then
+        menuCursorGui:Destroy()
+    end
+    menuCursorGui = nil
+
+    if sceneModel and sceneModel.Parent then
+        sceneModel:Destroy()
+        sceneModel = nil
+    end
+    restoreMenuSky()
+
+    local cameraToRestore = originalCamera
+    if cameraToRestore and cameraToRestore.Parent then
+        workspace.CurrentCamera = cameraToRestore
+        cameraToRestore.CameraType = originalCameraType or Enum.CameraType.Custom
+        if originalCameraSubject and originalCameraSubject.Parent then
+            cameraToRestore.CameraSubject = originalCameraSubject
+        end
+        if originalCameraCFrame then cameraToRestore.CFrame = originalCameraCFrame end
+        if originalCameraFocus then cameraToRestore.Focus = originalCameraFocus end
+        if originalCameraFieldOfView then cameraToRestore.FieldOfView = originalCameraFieldOfView end
+    end
+
+    stopStartMenuMusic()
+    for _, child in ipairs(SoundService:GetChildren()) do
+        if child:IsA("Sound") and (
+            child.Name == "HardCoreInterfaceClick"
+            or child.Name == "HardCoreScrollAudio"
+            or child.Name == "HardCoreOTS_StartMenu"
+        ) then
+            child:Stop()
+            child:Destroy()
+        end
+    end
+    restoreMouseForDoors()
+
+    local oldStartMenuGui = startMenuGui
+    startMenuGui = nil
+    if oldStartMenuGui and oldStartMenuGui.Parent then
+        oldStartMenuGui:Destroy()
+    end
+
+    if SG and SG.Parent then
+        SG:Destroy()
+    end
+    if backgroundGui and backgroundGui.Parent then
+        backgroundGui:Destroy()
+    end
+    if loadingGui and loadingGui.Parent then
+        loadingGui:Destroy()
+    end
+
+    local fadeOut = TweenService:Create(transitionBlack,
+        TweenInfo.new(0.58, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+            BackgroundTransparency = 1,
+        })
+    fadeOut:Play()
+    fadeOut.Completed:Wait()
+
+    if blackoutGui and blackoutGui.Parent then
+        blackoutGui:Destroy()
+    end
+    transitionBlack = nil
+    menuTitleImage = nil
+    menuCursorImage = nil
+    menuCursorGui = nil
+    menuStartButton = nil
+    menuModePanel = nil
+    menuBackButton = nil
+    menuScrollButton = nil
+    scrollOverlay = nil
+    scrollPaper = nil
+    scrollContentGroup = nil
+    scrollCloseButton = nil
+end
+
+whenStartMenuReady(function(success)
+    if not SG or not SG.Parent then return end
+    loadingStatus.Text = success and "START MENU READY 100%" or "PREPARING MENU SCENE 100%"
+    if loadingProgressTween then
+        loadingProgressTween:Cancel()
+        loadingProgressTween = nil
+    end
+    loadingProgressTween = TweenService:Create(loadingBarFill,
+        TweenInfo.new(0.48, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
+        {Position = UDim2.new(0, 0, 0, 0), Size = UDim2.new(1, 0, 1, 0)})
+    loadingProgressTween:Play()
+    if not success then
+        loadingSpeed.Text = "AUDIO UNAVAILABLE"
+    end
+    loadingProgressTween.Completed:Wait()
+
+    loadingBlack.BackgroundTransparency = 0
+    loadStartMenuModel()
+    applyMenuSky()
+    createStartMenu()
+    dismissGildedLoading(function()
+        if success then
+            startStartMenuMusic()
+        end
+    end)
 end)
 
