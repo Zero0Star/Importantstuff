@@ -3311,6 +3311,242 @@ connect(dexButton.Activated, function()
     end)
 end)
 
+do
+    local teleportButton = actionBox(toolsScroll, "07 / MOVEMENT", "Teleport", "Teleport players on the map (too far away or not supported by some servers)")
+    teleportButton.Name = "TeleportButton"
+
+    local picker = make("Frame", pages[2], {
+        Name = "TeleportPicker", AnchorPoint = Vector2.new(0, 0),
+        Position = UDim2.fromOffset(0, 0), Size = UDim2.fromScale(1, 1),
+        BackgroundColor3 = Color3.fromRGB(24, 45, 68), BackgroundTransparency = 0,
+        BorderSizePixel = 0, Visible = false,
+        Active = true, ClipsDescendants = true, ZIndex = 50,
+    })
+    round(picker, 9)
+    metal(stroke(picker, 0.03, 2.3))
+    local pickerBackground = make("Frame", picker, {
+        Name = "PickerBackground", Size = UDim2.fromScale(1, 1),
+        BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 50,
+    })
+    round(pickerBackground, 9)
+    gradient(pickerBackground, {
+        Color3.fromRGB(34, 64, 91),
+        Color3.fromRGB(19, 36, 57),
+        Color3.fromRGB(43, 39, 77),
+    }, 115)
+    local pickerScale = make("UIScale", picker, {Scale = 0.94})
+
+    local sigil = make("ImageLabel", picker, {
+        AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -49, 0, -13),
+        Size = UDim2.fromOffset(92, 92), BackgroundTransparency = 1,
+        Image = "rbxassetid://12549667544", ImageColor3 = C.cyan,
+        ImageTransparency = 0.75, ScaleType = Enum.ScaleType.Fit, ZIndex = 51,
+    })
+    label(picker, "Teleport", 27, {
+        Position = UDim2.fromOffset(22, 12), Size = UDim2.new(1, -180, 0, 36),
+        FontFace = titleFont, ZIndex = 53,
+    })
+    label(picker, "SELECT A PLAYER", 10, {
+        Position = UDim2.fromOffset(23, 47), Size = UDim2.new(1, -34, 0, 18),
+        TextColor3 = C.muted, ZIndex = 53,
+    })
+    local closePicker = make("TextButton", picker, {
+        Name = "Close", Text = "‹  BACK", FontFace = bodyFont, TextSize = 13,
+        TextColor3 = Color3.fromRGB(245, 252, 255), AutoButtonColor = false, BackgroundColor3 = Color3.fromRGB(44, 79, 108),
+        Position = UDim2.new(1, -106, 0, 14), Size = UDim2.fromOffset(88, 34),
+        ZIndex = 54,
+    })
+    round(closePicker, 7)
+    metal(stroke(closePicker, 0.17, 1.4))
+
+    local scanner = make("Frame", picker, {
+        Position = UDim2.fromOffset(14, 62), Size = UDim2.new(1, -28, 0, 1),
+        BackgroundColor3 = C.cyan, BackgroundTransparency = 0.1,
+        BorderSizePixel = 0, ZIndex = 53,
+    })
+    gradient(scanner, {C.bronze, C.pale, C.cyan, C.bronze}, 0)
+
+    local playerList = make("ScrollingFrame", picker, {
+        Name = "PlayerList", Position = UDim2.fromOffset(12, 71),
+        Size = UDim2.new(1, -24, 1, -132), BackgroundTransparency = 1,
+        BorderSizePixel = 0, CanvasSize = UDim2.fromOffset(0, 0),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        ScrollingDirection = Enum.ScrollingDirection.Y,
+        ScrollBarThickness = 3, ScrollBarImageColor3 = C.cyan, ZIndex = 52,
+    })
+    make("UIGridLayout", playerList, {
+        SortOrder = Enum.SortOrder.Name, CellSize = UDim2.new(0.5, -10, 0, 64),
+        CellPadding = UDim2.fromOffset(8, 8), FillDirectionMaxCells = 2,
+    })
+    make("UIPadding", playerList, {
+        PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 5),
+        PaddingLeft = UDim.new(0, 3), PaddingRight = UDim.new(0, 6),
+    })
+
+    local confirm = make("TextButton", picker, {
+        Name = "ConfirmTeleport", Text = "Teleport", FontFace = titleFont,
+        TextSize = 17, TextColor3 = Color3.fromRGB(209, 230, 244), AutoButtonColor = false,
+        BackgroundColor3 = Color3.fromRGB(48, 73, 100), Position = UDim2.new(0.5, -140, 1, -49),
+        Size = UDim2.fromOffset(280, 36), ZIndex = 54,
+    })
+    round(confirm, 7)
+    local confirmEdge = stroke(confirm, 0.55, 1.6)
+    metal(confirmEdge)
+    local confirmScale = make("UIScale", confirm, {Scale = 1})
+
+    local selected, opened, pickerToken = nil, false, 0
+    local rows = {}
+
+    local function selectPlayer(target)
+        selected = target
+        for other, data in pairs(rows) do
+            local chosen = other == target
+            data.button.BackgroundColor3 = chosen and Color3.fromRGB(37, 105, 130) or Color3.fromRGB(42, 64, 89)
+            data.edge.Color = chosen and C.energy or C.gold
+            data.edge.Transparency = chosen and 0 or 0.24
+            data.marker.BackgroundColor3 = chosen and C.energy or C.bronze
+            data.marker.BackgroundTransparency = chosen and 0 or 0.45
+        end
+        confirm.TextColor3 = target and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(209, 230, 244)
+        confirmEdge.Color = target and C.cyan or C.gold
+        confirmEdge.Transparency = target and 0.03 or 0.55
+        confirm.BackgroundColor3 = target and Color3.fromRGB(28, 115, 155) or Color3.fromRGB(48, 73, 100)
+        confirm.Active = target ~= nil
+        confirm.Selectable = target ~= nil
+    end
+
+    local function addPlayer(target)
+        if target == player or rows[target] or target.Parent ~= Players then return end
+        local row = make("TextButton", playerList, {
+            Name = target.Name:lower(), Text = "", AutoButtonColor = false,
+            Size = UDim2.new(1, -2, 0, 64), BackgroundColor3 = Color3.fromRGB(42, 64, 89), Active = true,
+            BorderSizePixel = 0, ZIndex = 53,
+        })
+        round(row, 7)
+        local edge = stroke(row, 0.24, 1.2)
+        local marker = make("Frame", row, {
+            Position = UDim2.fromOffset(0, 8), Size = UDim2.fromOffset(3, 48),
+            BackgroundColor3 = C.bronze, BackgroundTransparency = 0.45,
+            BorderSizePixel = 0, ZIndex = 54,
+        })
+        local display = label(row, target.DisplayName, 14, {
+            Position = UDim2.fromOffset(16, 9), Size = UDim2.new(1, -32, 0, 24),
+            ZIndex = 54,
+        })
+        display:SetAttribute("CourageLanguageControl", true)
+        local username = label(row, "@" .. target.Name, 11, {
+            Position = UDim2.fromOffset(16, 34), Size = UDim2.new(1, -32, 0, 19),
+            TextColor3 = C.muted, ZIndex = 54,
+        })
+        username:SetAttribute("CourageLanguageControl", true)
+        row:SetAttribute("CourageLanguageControl", true)
+        local data = {button = row, edge = edge, marker = marker}
+        rows[target] = data
+        data.connection = row.Activated:Connect(function()
+            if alive and opened and target.Parent == Players then
+                clickSound()
+                selectPlayer(target)
+            end
+        end)
+    end
+
+    local function removePlayer(target)
+        local data = rows[target]
+        if not data then return end
+        data.connection:Disconnect()
+        data.button:Destroy()
+        rows[target] = nil
+        if selected == target then selectPlayer(nil) end
+    end
+
+    local function hidePicker(immediate)
+        pickerToken = pickerToken + 1
+        local token = pickerToken
+        opened = false
+        toolsScroll.Visible = true
+        selectPlayer(nil)
+        if immediate or not picker.Visible then
+            if activeTweens[picker] then activeTweens[picker]:Cancel() end
+            if activeTweens[pickerScale] then activeTweens[pickerScale]:Cancel() end
+            picker.Visible = false
+            pickerScale.Scale = 0.94
+            return
+        end
+        tween(pickerScale, {Scale = 0.94}, 0.2)
+        task.delay(0.21, function()
+            if alive and pickerToken == token and not opened then
+                picker.Visible = false
+            end
+        end)
+    end
+
+    local function showPicker()
+        pickerToken = pickerToken + 1
+        opened = true
+        toolsScroll.Visible = false
+        selectPlayer(nil)
+        for _, target in ipairs(Players:GetPlayers()) do addPlayer(target) end
+        picker.Visible = true
+        tween(pickerScale, {Scale = 1}, 0.32, Enum.EasingStyle.Quint)
+        sigil.Rotation = -25
+        tween(sigil, {Rotation = 35}, 0.75, Enum.EasingStyle.Quint)
+    end
+
+    connect(teleportButton.Activated, function()
+        if not alive or switching or currentPage ~= 2 then return end
+        clickSound()
+        if opened then hidePicker(false) else showPicker() end
+    end)
+    connect(closePicker.Activated, function()
+        clickSound()
+        hidePicker(false)
+    end)
+    connect(confirm.MouseButton1Down, function()
+        if opened and selected then tween(confirmScale, {Scale = 0.97}, 0.09) end
+    end)
+    connect(confirm.MouseButton1Up, function()
+        tween(confirmScale, {Scale = 1}, 0.15)
+    end)
+    connect(confirm.Activated, function()
+        if not alive or not opened or not selected or selected.Parent ~= Players then return end
+        local character = player.Character
+        local targetCharacter = selected.Character
+        if not character or not targetCharacter then return end
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        local targetHumanoid = targetCharacter:FindFirstChildOfClass("Humanoid")
+        if not humanoid or humanoid.Health <= 0 or (targetHumanoid and targetHumanoid.Health <= 0) then return end
+        local root = character:FindFirstChild("HumanoidRootPart") or humanoid.RootPart or character.PrimaryPart
+        local targetRoot = targetCharacter:FindFirstChild("HumanoidRootPart") or (targetHumanoid and targetHumanoid.RootPart) or targetCharacter.PrimaryPart
+        if not root or not targetRoot or not root:IsA("BasePart") or not targetRoot:IsA("BasePart") then return end
+        if not root:IsDescendantOf(workspace) or not targetRoot:IsDescendantOf(workspace) then return end
+        clickSound()
+        pcall(function()
+            local side = targetRoot.CFrame.RightVector
+            side = Vector3.new(side.X, 0, side.Z)
+            if side.Magnitude < 0.01 then side = Vector3.new(1, 0, 0) end
+            local destination = targetRoot.Position + side.Unit * 4 + Vector3.new(0, 0.5, 0)
+            local rotation = root.CFrame - root.Position
+            root.CFrame = CFrame.new(destination) * rotation
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.AssemblyAngularVelocity = Vector3.zero
+        end)
+    end)
+
+    connect(Players.PlayerAdded, addPlayer)
+    connect(Players.PlayerRemoving, removePlayer)
+    for _, target in ipairs(Players:GetPlayers()) do addPlayer(target) end
+    featureStop.teleport = function()
+        hidePicker(true)
+        for _, data in pairs(rows) do data.connection:Disconnect() end
+    end
+    featureUI.closeTeleport = function() hidePicker(true) end
+    featureUI.teleportBack = function()
+        if not opened then return false end
+        hidePicker(false)
+        return true
+    end
+end
+
 local controlScroll = make("ScrollingFrame", pages[3], {
     Name = "ControlScroll", Position = UDim2.fromOffset(0, 69),
     Size = UDim2.new(1, 0, 1, -73),
@@ -3564,6 +3800,7 @@ do
         pageToken = pageToken + 1
         local token = pageToken
         local prev = currentPage
+        if prev == 2 then featureUI.closeTeleport() end
         currentPage = index
         back.Visible = index ~= 0
         local direction = index == 0 and -1 or 1
@@ -12342,6 +12579,9 @@ Functions.Notify({ Title = "Restricted Area Testing loaded in " .. math.floor((t
             ["Health bar"] = {"血量面板", "体力バー"},
             ["Radar"] = {"雷达", "レーダー"},
             ["God Mode"] = {"无敌模式", "無敵モード"},
+            ["Teleport"] = {"传送", "テレポート"},
+            ["SELECT A PLAYER"] = {"选择玩家", "プレイヤーを選択"},
+            ["Teleport players on the map (too far away or not supported by some servers)"] = {"传送至地图中的玩家（距离过远或部分服务器不支持）", "マップ内のプレイヤーへテレポート（遠すぎる場合や一部サーバーでは非対応）"},
             ["Motion Toggle"] = {"移动开关", "移動切替"},
             ["Restore Lighting"] = {"恢复光照", "照明を復元"},
             ["You'll be able to see through all the keys"] = {"透视所有钥匙", "すべての鍵を透視表示"},
@@ -12697,6 +12937,7 @@ Functions.Notify({ Title = "Restricted Area Testing loaded in " .. math.floor((t
     end
     connect(back.Activated, function()
         clickSound()
+        if currentPage == 2 and featureUI.teleportBack() then return end
         goToPage(0)
     end)
     local zoomDriver = make("NumberValue", gui, {Value = 1})
@@ -12748,6 +12989,7 @@ Functions.Notify({ Title = "Restricted Area Testing loaded in " .. math.floor((t
         stateToken = stateToken + 1
         local token = stateToken
         phase = "closing"
+        featureUI.closeTeleport()
         destroyPending = destroyAfter == true
         dragInput, dragStart, dragPosition = nil, nil, nil
         restoreCursor()
@@ -12809,6 +13051,7 @@ Functions.Notify({ Title = "Restricted Area Testing loaded in " .. math.floor((t
         if phase ~= "open" then return end
         clickSound()
         minimized = not minimized
+        if minimized then featureUI.closeTeleport() end
         minBtn.Text = minimized and "+" or "−"
         pageHolder.Visible = not minimized
         footer.Visible = not minimized
