@@ -13487,6 +13487,534 @@ end
 s:Destroy()
 end
 
+function entityBehaviors.Mrcs()
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local ContentProvider = game:GetService("ContentProvider")
+local SoundService = game:GetService("SoundService")
+local Debris = game:GetService("Debris")
+
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+
+local Tasks = {
+    {Image = "rbxassetid://75324131146414", Enabled = false},
+    {Image = "rbxassetid://76688893791245", Enabled = false},
+    {Image = "rbxassetid://131309286925387", Enabled = false},
+    {Image = "rbxassetid://79286061701505", Enabled = false},
+    {Image = "rbxassetid://113790968239689", Enabled = false},
+    {Image = "rbxassetid://83339665964109", Enabled = false},
+    {Image = "rbxassetid://91964921876786", Enabled = false},
+    {Image = "rbxassetid://97946451504527", Enabled = false},
+    {Image = "rbxassetid://102698991981465", Enabled = false},
+    {Image = "rbxassetid://102698991981465", Enabled = false}
+}
+
+local BackgroundId = "rbxassetid://106224058728497"
+local CheckboxId = "rbxassetid://88039417266606"
+local CheckmarkId = "rbxassetid://134464937458406"
+local MobileCloseId = "rbxassetid://12198207955"
+local FontId = "rbxassetid://12187367901"
+local SoundId = "rbxassetid://9117231552"
+
+local PageWidth = 540
+local PageHeight = 640
+
+local BackgroundFadeTime = 1
+local TaskFadeTime = 0.3
+local TaskInterval = 0.12
+local CloseFadeTime = 1
+
+local RowHeight = 65
+local RowSpacing = 5
+local TaskImageWidth = 76
+local CheckboxSize = 48
+
+local IsMobile = UserInputService.TouchEnabled
+local Closing = false
+local OpeningTweens = {}
+local Rows = {}
+
+local OldGui = PlayerGui:FindFirstChild("TaskChecklistGui")
+
+if OldGui then
+    OldGui:Destroy()
+end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "TaskChecklistGui"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.DisplayOrder = 100
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = PlayerGui
+
+local Root = Instance.new("Frame")
+Root.Name = "Root"
+Root.Size = UDim2.fromScale(1, 1)
+Root.BackgroundTransparency = 1
+Root.Parent = ScreenGui
+
+local Main = Instance.new("CanvasGroup")
+Main.Name = "Main"
+Main.AnchorPoint = Vector2.new(0.5, 0.5)
+Main.Position = UDim2.fromScale(0.5, 0.5)
+Main.Size = UDim2.fromOffset(PageWidth, PageHeight)
+Main.BackgroundTransparency = 1
+Main.GroupTransparency = 0
+Main.ClipsDescendants = true
+Main.Parent = Root
+
+local Background = Instance.new("ImageLabel")
+Background.Name = "Background"
+Background.Size = UDim2.fromScale(1, 1)
+Background.BackgroundTransparency = 1
+Background.ImageTransparency = 1
+Background.Image = BackgroundId
+Background.ScaleType = Enum.ScaleType.Stretch
+Background.ZIndex = 1
+Background.Parent = Main
+
+local Scroll = Instance.new("ScrollingFrame")
+Scroll.Name = "TaskList"
+Scroll.Position = UDim2.fromScale(0.17, 0.265)
+Scroll.Size = UDim2.fromScale(0.66, 0.59)
+Scroll.BackgroundTransparency = 1
+Scroll.BorderSizePixel = 0
+Scroll.CanvasSize = UDim2.fromOffset(0, 0)
+Scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+Scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+Scroll.ScrollBarThickness = 4
+Scroll.ScrollBarImageColor3 = Color3.fromRGB(113, 76, 40)
+Scroll.ScrollBarImageTransparency = 1
+Scroll.ElasticBehavior = Enum.ElasticBehavior.Never
+Scroll.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
+Scroll.ScrollingEnabled = false
+Scroll.ClipsDescendants = true
+Scroll.ZIndex = 2
+Scroll.Parent = Main
+
+local Layout = Instance.new("UIListLayout")
+Layout.FillDirection = Enum.FillDirection.Vertical
+Layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+Layout.SortOrder = Enum.SortOrder.LayoutOrder
+Layout.Padding = UDim.new(0, RowSpacing)
+Layout.Parent = Scroll
+
+local Padding = Instance.new("UIPadding")
+Padding.PaddingTop = UDim.new(0, 3)
+Padding.PaddingBottom = UDim.new(0, 3)
+Padding.PaddingRight = UDim.new(0, 8)
+Padding.Parent = Scroll
+
+local function PlayTween(Object, Duration, Properties)
+    if Closing then
+        return
+    end
+
+    local Tween = TweenService:Create(
+        Object,
+        TweenInfo.new(
+            Duration,
+            Enum.EasingStyle.Quad,
+            Enum.EasingDirection.Out
+        ),
+        Properties
+    )
+
+    table.insert(OpeningTweens, Tween)
+    Tween:Play()
+
+    return Tween
+end
+
+for Index, Task in ipairs(Tasks) do
+    local Row = Instance.new("Frame")
+    Row.Name = "Task_" .. Index
+    Row.Size = UDim2.new(1, 0, 0, RowHeight)
+    Row.BackgroundTransparency = 1
+    Row.LayoutOrder = Index
+    Row.ZIndex = 3
+    Row.Parent = Scroll
+
+    local TaskImage = Instance.new("ImageLabel")
+    TaskImage.Name = "TaskImage"
+    TaskImage.AnchorPoint = Vector2.new(0, 0.5)
+    TaskImage.Position = UDim2.fromScale(0.06, 0.5)
+    TaskImage.Size = UDim2.fromOffset(
+        TaskImageWidth,
+        RowHeight
+    )
+    TaskImage.BackgroundTransparency = 1
+    TaskImage.ImageTransparency = 1
+    TaskImage.Image = Task.Image
+    TaskImage.ScaleType = Enum.ScaleType.Fit
+    TaskImage.ZIndex = 3
+    TaskImage.Parent = Row
+
+    local Checkbox = Instance.new("ImageButton")
+    Checkbox.Name = "Checkbox"
+    Checkbox.AnchorPoint = Vector2.new(0.5, 0.5)
+    Checkbox.Position = UDim2.fromScale(0.84, 0.5)
+    Checkbox.Size = UDim2.fromOffset(
+        CheckboxSize,
+        CheckboxSize
+    )
+    Checkbox.BackgroundTransparency = 1
+    Checkbox.ImageTransparency = 1
+    Checkbox.Image = CheckboxId
+    Checkbox.ScaleType = Enum.ScaleType.Fit
+    Checkbox.AutoButtonColor = false
+    Checkbox.Active = false
+    Checkbox.ZIndex = 4
+    Checkbox.Parent = Row
+
+    local Checkmark = Instance.new("ImageLabel")
+    Checkmark.Name = "Checkmark"
+    Checkmark.AnchorPoint = Vector2.new(0.5, 0.5)
+    Checkmark.Position = UDim2.fromScale(0.5, 0.5)
+    Checkmark.Size = UDim2.fromScale(1, 1)
+    Checkmark.BackgroundTransparency = 1
+    Checkmark.ImageTransparency = 1
+    Checkmark.Image = CheckmarkId
+    Checkmark.ScaleType = Enum.ScaleType.Fit
+    Checkmark.Visible = Task.Enabled
+    Checkmark.ZIndex = 5
+    Checkmark.Parent = Checkbox
+
+    Rows[Index] = {
+        Frame = Row,
+        Image = TaskImage,
+        Checkbox = Checkbox,
+        Checkmark = Checkmark,
+        Ready = false
+    }
+
+    Checkbox.Activated:Connect(function()
+        if Closing or not Rows[Index].Ready then
+            return
+        end
+
+        Task.Enabled = not Task.Enabled
+
+        if Task.Enabled then
+            Checkmark.ImageTransparency = 1
+            Checkmark.Visible = true
+
+            PlayTween(Checkmark, 0.15, {
+                ImageTransparency = 0
+            })
+        else
+            Checkmark.Visible = false
+        end
+    end)
+end
+
+local CloseText = Instance.new("TextLabel")
+CloseText.Name = "CloseText"
+CloseText.AnchorPoint = Vector2.new(0.5, 0.5)
+CloseText.Position = UDim2.fromScale(0.5, 0.885)
+CloseText.Size = UDim2.fromScale(0.78, 0.045)
+CloseText.BackgroundTransparency = 1
+CloseText.TextTransparency = 1
+CloseText.TextStrokeTransparency = 1
+CloseText.TextColor3 = Color3.fromRGB(91, 53, 29)
+CloseText.TextScaled = true
+CloseText.Font = Enum.Font.Gotham
+CloseText.ZIndex = 6
+CloseText.Parent = Main
+
+if IsMobile then
+    CloseText.Text = "Tap the icon to close the page"
+else
+    CloseText.Text = 'Click "H" to close the page'
+end
+
+pcall(function()
+    CloseText.FontFace = Font.new(
+        FontId,
+        Enum.FontWeight.Regular,
+        Enum.FontStyle.Normal
+    )
+end)
+
+local TextLimit = Instance.new("UITextSizeConstraint")
+TextLimit.MinTextSize = 8
+TextLimit.MaxTextSize = 17
+TextLimit.Parent = CloseText
+
+local MobileClose = Instance.new("ImageButton")
+MobileClose.Name = "MobileClose"
+MobileClose.AnchorPoint = Vector2.new(0.5, 0.5)
+MobileClose.Position = UDim2.fromScale(0.89, 0.105)
+MobileClose.Size = UDim2.fromScale(0.075, 0.065)
+MobileClose.BackgroundTransparency = 1
+MobileClose.ImageTransparency = 1
+MobileClose.Image = MobileCloseId
+MobileClose.ScaleType = Enum.ScaleType.Fit
+MobileClose.AutoButtonColor = false
+MobileClose.Active = false
+MobileClose.Visible = IsMobile
+MobileClose.ZIndex = 10
+MobileClose.Parent = Main
+
+local function UpdateSize()
+    local Viewport = Root.AbsoluteSize
+
+    if Viewport.X <= 0 or Viewport.Y <= 0 then
+        return
+    end
+
+    local Scale = math.min(
+        Viewport.X * 0.90 / PageWidth,
+        Viewport.Y * 0.92 / PageHeight,
+        1
+    )
+
+    Main.Size = UDim2.fromOffset(
+        math.round(PageWidth * Scale),
+        math.round(PageHeight * Scale)
+    )
+
+    Layout.Padding = UDim.new(
+        0,
+        math.max(1, math.round(RowSpacing * Scale))
+    )
+
+    for _, Row in ipairs(Rows) do
+        Row.Frame.Size = UDim2.new(
+            1,
+            0,
+            0,
+            math.round(RowHeight * Scale)
+        )
+
+        Row.Image.Size = UDim2.fromOffset(
+            math.round(TaskImageWidth * Scale),
+            math.round(RowHeight * Scale)
+        )
+
+        Row.Checkbox.Size = UDim2.fromOffset(
+            math.round(CheckboxSize * Scale),
+            math.round(CheckboxSize * Scale)
+        )
+    end
+
+    local MobileButtonSize = math.max(
+        28,
+        math.round(42 * Scale)
+    )
+
+    MobileClose.Size = UDim2.fromOffset(
+        MobileButtonSize,
+        MobileButtonSize
+    )
+end
+
+Root:GetPropertyChangedSignal("AbsoluteSize"):Connect(UpdateSize)
+
+UpdateSize()
+
+local Sound = Instance.new("Sound")
+Sound.Name = "ChecklistOpenSound"
+Sound.SoundId = SoundId
+Sound.Volume = 2
+Sound.Looped = false
+Sound.Parent = SoundService
+
+Debris:AddItem(Sound, 120)
+
+Sound.Ended:Connect(function()
+    Sound:Destroy()
+end)
+
+local InputConnection
+
+local function ClosePage()
+    if Closing then
+        return
+    end
+
+    Closing = true
+
+    Scroll.ScrollingEnabled = false
+    MobileClose.Active = false
+
+    if InputConnection then
+        InputConnection:Disconnect()
+        InputConnection = nil
+    end
+
+    for _, Tween in ipairs(OpeningTweens) do
+        Tween:Cancel()
+    end
+
+    for _, Row in ipairs(Rows) do
+        Row.Checkbox.Active = false
+        Row.Ready = false
+    end
+
+    local FadeOut = TweenService:Create(
+        Main,
+        TweenInfo.new(
+            CloseFadeTime,
+            Enum.EasingStyle.Quad,
+            Enum.EasingDirection.InOut
+        ),
+        {
+            GroupTransparency = 1
+        }
+    )
+
+    FadeOut:Play()
+    FadeOut.Completed:Wait()
+
+    if ScreenGui.Parent then
+        ScreenGui:Destroy()
+    end
+end
+
+MobileClose.Activated:Connect(function()
+    if IsMobile and MobileClose.Active and not Closing then
+        ClosePage()
+    end
+end)
+
+InputConnection = UserInputService.InputBegan:Connect(function(Input, Processed)
+    if Processed or Closing then
+        return
+    end
+
+    if Input.KeyCode == Enum.KeyCode.H then
+        ClosePage()
+    end
+end)
+
+ScreenGui.Destroying:Connect(function()
+    Closing = true
+
+    if InputConnection then
+        InputConnection:Disconnect()
+        InputConnection = nil
+    end
+
+    for _, Tween in ipairs(OpeningTweens) do
+        Tween:Cancel()
+    end
+
+    if Sound.Parent then
+        Sound:Destroy()
+    end
+
+    table.clear(OpeningTweens)
+end)
+
+local Assets = {
+    Background,
+    CloseText,
+    MobileClose,
+    Sound
+}
+
+for _, Row in ipairs(Rows) do
+    table.insert(Assets, Row.Image)
+    table.insert(Assets, Row.Checkbox)
+    table.insert(Assets, Row.Checkmark)
+end
+
+local Loaded = false
+
+task.spawn(function()
+    pcall(function()
+        ContentProvider:PreloadAsync(Assets)
+    end)
+
+    Loaded = true
+end)
+
+local StartTime = os.clock()
+
+while not Loaded and not Closing and os.clock() - StartTime < 3 do
+    task.wait()
+end
+
+if Closing then
+    return
+end
+
+if Sound.Parent then
+    Sound:Play()
+end
+
+local BackgroundTween = PlayTween(
+    Background,
+    BackgroundFadeTime,
+    {
+        ImageTransparency = 0
+    }
+)
+
+if BackgroundTween then
+    BackgroundTween.Completed:Wait()
+end
+
+if Closing then
+    return
+end
+
+if IsMobile then
+    MobileClose.Active = true
+
+    PlayTween(MobileClose, 0.3, {
+        ImageTransparency = 0
+    })
+end
+
+for _, Row in ipairs(Rows) do
+    if Closing then
+        return
+    end
+
+    PlayTween(Row.Image, TaskFadeTime, {
+        ImageTransparency = 0
+    })
+
+    PlayTween(Row.Checkbox, TaskFadeTime, {
+        ImageTransparency = 0
+    })
+
+    PlayTween(Row.Checkmark, TaskFadeTime, {
+        ImageTransparency = 0
+    })
+
+    task.delay(TaskFadeTime, function()
+        if not Closing then
+            Row.Ready = true
+            Row.Checkbox.Active = true
+        end
+    end)
+
+    task.wait(TaskInterval)
+end
+
+task.wait(math.max(0, TaskFadeTime - TaskInterval))
+
+if Closing then
+    return
+end
+
+PlayTween(Scroll, 0.35, {
+    ScrollBarImageTransparency = 0.35
+})
+
+PlayTween(CloseText, 0.35, {
+    TextTransparency = 0
+})
+
+Scroll.ScrollingEnabled = true
+end
+
 function entityBehaviors.Dozer()
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14350,6 +14878,7 @@ local entityConfig = {
     ["rbxassetid://4583345838"]  = entityBehaviors.Dozer, 
     ["rbxassetid://452382100"]  = entityBehaviors.CreakEnd, 
     ["rbxassetid://45381010"]  = entityBehaviors.SeekITEM, 
+    ["rbxassetid://452544444"]  = entityBehaviors.Mrcs, 
     ["rbxassetid://2456348"]  = entityBehaviors.Happy
 }
 
