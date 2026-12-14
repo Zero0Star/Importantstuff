@@ -14752,1003 +14752,1640 @@ end)()
 end
 
 function entityBehaviors.MultiMonster()
-local Players = game:GetService("Players")
-local DestroyGlitchLines
-getgenv().multi = true
-getgenv().spam = false
-getgenv().MultiMonsterAchievementReady = false
-getgenv().MultiMonsterAchievementPlayed = false
-local fringeFrame
-getgenv().God = false
-local Caption
-
-local damage = true
-if getgenv().God then
-damage = false
+if not game:IsLoaded() then
+    game.Loaded:Wait()
 end
 
-local TweenService = game:GetService("TweenService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local GameSeed = ReplicatedStorage
-	:WaitForChild("GameData")
-	:WaitForChild("GameSeed")
-
-local Seed = tonumber(GameSeed.Value) or 0
-
-local SyncState = Seed % 2147483647
-
-if SyncState <= 0 then
-	SyncState += 2147483646
-end
-
-local function SyncRandom()
-	SyncState = (SyncState * 16807) % 2147483647
-	return (SyncState - 1) / 2147483646
-end
-
-local function SyncRandomInt(Min, Max)
-	Min = math.floor(Min)
-	Max = math.floor(Max)
-
-	if Min > Max then
-		Min, Max = Max, Min
-	end
-
-	return math.floor(
-		SyncRandom() * (Max - Min + 1)
-	) + Min
-end
-
-local function SyncRandomNumber(Min, Max)
-	return Min + SyncRandom() * (Max - Min)
-end
-
-local function SyncWait(Min, Max)
-	task.wait(SyncRandomNumber(Min, Max))
-end
-
-local Sound = workspace:FindFirstChild("ThemebLla")
-
-if Sound and Sound:IsA("Sound") then
-	local TW = TweenService:Create(
-		Sound,
-		TweenInfo.new(2),
-		{Volume = 0}
-	)
-
-	TW:Play()
-
-	TW.Completed:Wait()
-	Sound:Stop()
-end
-
-local static = Instance.new("Sound") 
-static.Volume = 0.7
-static.SoundId = "rbxassetid://78206015664727" 
-static.Looped = true
-static.RollOffMaxDistance = 100000000000
-static.Parent = workspace
-static:Play()
-
-local stop = false
-
-local HardCoreSound = workspace:WaitForChild("HardCoreSound")
-
-local function CloneThemeSound(sourceName, runtimeName, looped, volume)
-    local source = HardCoreSound:WaitForChild(sourceName)
-    local sound = source:Clone()
-    sound.Name = runtimeName
-    sound.PlaybackSpeed = 1
-    sound.Looped = looped
-    sound.RollOffMaxDistance = 1000000000
-    sound.Volume = volume
-    sound.Parent = workspace
-    return sound
-end
-
-local breaking = CloneThemeSound("M1", "A60ThemeLah", false, 1.3)
-local BreakingOriginalVolume = 1.3
-
-local breaking2 = CloneThemeSound("M2", "SemiIntense", true, 1.2)
-local Breaking2OriginalVolume = 1.2
-
-local breaking3 = CloneThemeSound("M3", "Intense", true, 1)
-local Breaking3OriginalVolume = 1
-
-local breaking4 = CloneThemeSound("M4", "Final", true, 1.3)
-local Breaking4OriginalVolume = 1.3
-
-local breaking5 = CloneThemeSound("Spawn", "Spawn", false, 3)
-local Breaking5OriginalVolume = 2.5
-
-breaking.Ended:Connect(function()
-	task.wait(1)
-
-	if not stop and breaking3.Parent then
-		breaking3:Play()
-	end
-end)
-
-local HaltTriggered = false
-local MusicTransitionTriggered = false
-
-local function MuteBreakingSounds()
-	breaking.Volume = 0
-	breaking2.Volume = 0
-	breaking3.Volume = 0
-	breaking4.Volume = 0
-	breaking5.Volume = 0
-end
-
-local function HaltMusic()
-	if HaltTriggered then
-		return
-	end
-
-	HaltTriggered = true
-
-	MuteBreakingSounds()
-
-	task.spawn(function()
-		repeat
-			task.wait()
-		until not workspace:FindFirstChild("A60ButHalt", true)
-
-		task.wait(SyncRandomInt(6, 7))
-
-		if breaking2.Volume == 0 then
-			breaking2.Volume = Breaking2OriginalVolume
-			breaking2:Play()
-		end
-	end)
-end
-
-local function TriggerBreaking2()
-	if MusicTransitionTriggered or HaltTriggered then
-		return
-	end
-
-	MusicTransitionTriggered = true
-
-	task.spawn(function()
-		if breaking3.IsPlaying then
-			breaking3:Stop()
-		end
-
-		task.wait(SyncRandomInt(8, 12))
-
-		if not HaltTriggered and breaking2.Parent then
-			breaking2.Volume = Breaking2OriginalVolume
-			breaking2:Play()
-		end
-	end)
-end
-
-local TweenService = game:GetService("TweenService")
-local Players = game:GetService("Players")
-local Debris = game:GetService("Debris")
-local LocalPlayer = Players.LocalPlayer
-
-local Artifacts = {}
-
-local function makeFringe(parent, hue, height, positionY)
-	fringeFrame = Instance.new("Frame")
-	fringeFrame.BackgroundColor3 = Color3.fromHSV(hue, 1, 1)
-	fringeFrame.BorderSizePixel = 0
-	fringeFrame.BackgroundTransparency = 0.15
-	fringeFrame.Size = UDim2.new(1, 0, 0, height)
-	fringeFrame.Position = UDim2.new(0, 0, 0, positionY)
-	fringeFrame.Parent = parent
-
-	return fringeFrame
-end
-
-local function renderArtifact(parent, spec)
-	if spec.t == "bar" then
-		local barFrame = Instance.new("Frame")
-		barFrame.Name = "TearArtifact"
-		barFrame.BackgroundColor3 = Color3.new(0, 0, 0)
-		barFrame.BorderSizePixel = 0
-		barFrame.BackgroundTransparency = spec.tr
-		barFrame.Size = UDim2.new(1.1, 0, 0, spec.h)
-		barFrame.Position = UDim2.new(-0.05, 0, spec.y, 0)
-		barFrame.Rotation = spec.r
-		barFrame.Parent = parent
-
-		local thickness = math.max(1, math.floor(spec.h / 3))
-
-		makeFringe(barFrame, spec.hue, thickness, -thickness)
-
-		if spec.fr == 2 then
-			makeFringe(barFrame, (spec.hue + 0.33) % 1, thickness, spec.h)
-		end
-
-		return barFrame
-
-	elseif spec.t == "brightline" then
-		local lineFrame = Instance.new("Frame")
-		lineFrame.Name = "TearArtifact"
-		lineFrame.BackgroundColor3 = Color3.fromHSV(spec.hue, 1, 1)
-		lineFrame.BorderSizePixel = 0
-		lineFrame.BackgroundTransparency = spec.tr
-		lineFrame.Size = UDim2.new(1.1, 0, 0, spec.h)
-		lineFrame.Position = UDim2.new(-0.05, 0, spec.y, 0)
-
-		local gradient = Instance.new("UIGradient")
-
-		gradient.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromHSV(spec.hue, 1, 1)),
-			ColorSequenceKeypoint.new(0.5, Color3.fromHSV(spec.hue2, 1, 1)),
-			ColorSequenceKeypoint.new(1, Color3.fromHSV(spec.hue, 1, 1))
-		})
-
-		gradient.Parent = lineFrame
-		lineFrame.Parent = parent
-
-		return lineFrame
-
-	elseif spec.t == "block" then
-		local blockFrame = Instance.new("Frame")
-		blockFrame.Name = "TearArtifact"
-		blockFrame.BackgroundColor3 = Color3.new(0, 0, 0)
-		blockFrame.BorderSizePixel = 0
-		blockFrame.BackgroundTransparency = spec.tr
-		blockFrame.Size = UDim2.new(0, spec.w, 0, spec.h)
-		blockFrame.Position = UDim2.new(spec.x, 0, spec.y, 0)
-		blockFrame.Parent = parent
-
-		local stroke = Instance.new("UIStroke")
-		stroke.Color = Color3.fromHSV(spec.hue, 1, 1)
-		stroke.Thickness = math.random(1, 2)
-		stroke.Transparency = 0.25
-		stroke.Parent = blockFrame
-
-		return blockFrame
-
-	elseif spec.t == "strip" then
-		local stripFrame = Instance.new("Frame")
-		stripFrame.Name = "TearArtifact"
-		stripFrame.BackgroundColor3 = Color3.new(0, 0, 0)
-		stripFrame.BorderSizePixel = 0
-		stripFrame.BackgroundTransparency = spec.tr
-		stripFrame.Size = UDim2.new(spec.w, 0, 0, spec.h)
-		stripFrame.Position = UDim2.new(spec.x, 0, spec.y, 0)
-		stripFrame.Parent = parent
-
-		makeFringe(stripFrame, spec.hue, 1, -1)
-		makeFringe(stripFrame, (spec.hue + 0.45) % 1, 1, stripFrame.AbsoluteSize.Y)
-
-		return stripFrame
-	end
-end
-
-local function getOrCreateFXGui()
-	local playerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
-
-	if not playerGui then
-		return nil
-	end
-
-	local fxGui = playerGui:FindFirstChild("MultiMonsterFX")
-
-	if not fxGui then
-		fxGui = Instance.new("ScreenGui")
-		fxGui.Name = "MultiMonsterFX"
-		fxGui.ResetOnSpawn = false
-		fxGui.IgnoreGuiInset = true
-		fxGui.DisplayOrder = 5
-		fxGui.Parent = playerGui
-	end
-
-	return fxGui
-end
-
-local function RenderAllArtifacts()
-	local fxGui = getOrCreateFXGui()
-
-	if not fxGui then
-		return
-	end
-
-	for _, child in ipairs(fxGui:GetChildren()) do
-		if child.Name == "TearArtifact" then
-			child:Destroy()
-		end
-	end
-
-	for i = #Artifacts, 1, -1 do
-		local artifactData = Artifacts[i]
-
-		if artifactData.expireAt and artifactData.expireAt <= os.clock() then
-			table.remove(Artifacts, i)
-		else
-			local artifactInstance = renderArtifact(fxGui, artifactData)
-
-			if artifactInstance then
-				local timeLeft = artifactData.expireAt - os.clock()
-
-				task.delay(math.max(timeLeft, 0), function()
-					if artifactInstance.Parent then
-						for _, descendant in ipairs(artifactInstance:GetDescendants()) do
-							if descendant:IsA("Frame") then
-								TweenService:Create(
-									descendant,
-									TweenInfo.new(2.5),
-									{BackgroundTransparency = 1}
-								):Play()
-
-							elseif descendant:IsA("UIStroke") then
-								TweenService:Create(
-									descendant,
-									TweenInfo.new(2.5),
-									{Transparency = 1}
-								):Play()
-							end
-						end
-
-						TweenService:Create(
-							artifactInstance,
-							TweenInfo.new(2.5),
-							{BackgroundTransparency = 1}
-						):Play()
-
-						Debris:AddItem(artifactInstance, 2.6)
-					end
-
-					local index = table.find(Artifacts, artifactData)
-
-					if index then
-						table.remove(Artifacts, index)
-					end
-				end)
-			end
-		end
-	end
-end
-
-local function randomArtifactSpec()
-	local randType = math.random(1, 10)
-	local randHue = math.random()
-
-	if randType <= 4 then
-		return {
-			t = "bar",
-			y = math.random(),
-			h = math.random(2, 6),
-			tr = math.random(0, 20) / 100,
-			r = math.random(1, 10) == 1 and 0.4 or 0,
-			hue = randHue,
-			fr = math.random(1, 2)
-		}
-
-	elseif randType <= 7 then
-		return {
-			t = "brightline",
-			y = math.random(),
-			h = math.random(1, 3),
-			tr = math.random(10, 35) / 100,
-			hue = randHue,
-			hue2 = (randHue + math.random(25, 60) / 100) % 1
-		}
-
-	elseif randType <= 9 then
-		return {
-			t = "strip",
-			x = math.random(0, 60) / 100,
-			y = math.random(),
-			w = math.random(25, 65) / 100,
-			h = math.random(8, 24),
-			tr = math.random(5, 30) / 100,
-			hue = randHue
-		}
-
-	else
-		return {
-			t = "block",
-			x = math.random(0, 90) / 100,
-			y = math.random(),
-			w = math.random(30, 90),
-			h = math.random(20, 60),
-			tr = math.random(0, 20) / 100,
-			hue = randHue
-		}
-	end
-end
-
-local function AddArtifacts(count)
-	local fxGui = getOrCreateFXGui()
-
-	for _ = 1, count do
-		if #Artifacts >= 16 then
-			return
-		end
-
-		local artifactData = randomArtifactSpec()
-		artifactData.expireAt = os.clock() + 18
-
-		table.insert(Artifacts, artifactData)
-
-		if fxGui then
-			local artifactInstance = renderArtifact(fxGui, artifactData)
-
-			if artifactInstance then
-				local timeLeft = artifactData.expireAt - os.clock()
-
-				task.delay(math.max(timeLeft, 0), function()
-					if artifactInstance.Parent then
-						for _, descendant in ipairs(artifactInstance:GetDescendants()) do
-							if descendant:IsA("Frame") then
-								TweenService:Create(
-									descendant,
-									TweenInfo.new(2.5),
-									{BackgroundTransparency = 1}
-								):Play()
-
-							elseif descendant:IsA("UIStroke") then
-								TweenService:Create(
-									descendant,
-									TweenInfo.new(2.5),
-									{Transparency = 1}
-								):Play()
-							end
-						end
-
-						TweenService:Create(
-							artifactInstance,
-							TweenInfo.new(2.5),
-							{BackgroundTransparency = 1}
-						):Play()
-
-						Debris:AddItem(artifactInstance, 2.6)
-					end
-
-					local index = table.find(Artifacts, artifactData)
-
-					if index then
-						table.remove(Artifacts, index)
-					end
-				end)
-			end
-		end
-	end
-end
-
-task.spawn(function()
-	while not stop do
-		AddArtifacts(1)
-		task.wait(math.random(10, 15))
-	end
-end)
-
-DestroyGlitchLines = function()
-	local PlayerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
-
-	if PlayerGui then
-		local FxGui = PlayerGui:FindFirstChild("MultiMonsterFX")
-
-		if FxGui then
-			for _, Obj in ipairs(FxGui:GetDescendants()) do
-				if Obj:IsA("GuiObject") and Obj.Name == "TearArtifact" then
-					Obj:Destroy()
-				end
-			end
-		end
-	end
-
-	table.clear(Artifacts)
-end
-
-local function PlaySoftRedFlash()
-	local PlayerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
-
-	if not PlayerGui then
-		return
-	end
-
-	local FlashGui = Instance.new("ScreenGui")
-	FlashGui.Name = "MultiMonsterSoftRedFlash"
-	FlashGui.ResetOnSpawn = false
-	FlashGui.IgnoreGuiInset = true
-	FlashGui.DisplayOrder = 6
-	FlashGui.Parent = PlayerGui
-
-	local Flash = Instance.new("Frame")
-	Flash.Name = "SoftRedFlash"
-	Flash.BackgroundColor3 = Color3.fromRGB(255, 115, 115)
-	Flash.BackgroundTransparency = 1
-	Flash.BorderSizePixel = 0
-	Flash.Size = UDim2.fromScale(1, 1)
-	Flash.ZIndex = 100
-	Flash.Parent = FlashGui
-
-	local FadeIn = TweenService:Create(
-		Flash,
-		TweenInfo.new(0.16, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
-		{BackgroundTransparency = 0.94}
-	)
-
-	FadeIn:Play()
-	FadeIn.Completed:Wait()
-
-	local FadeOut = TweenService:Create(
-		Flash,
-		TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
-		{BackgroundTransparency = 1}
-	)
-
-	FadeOut:Play()
-	FadeOut.Completed:Wait()
-
-	FlashGui:Destroy()
-end
-
-local MainFrame = Players.LocalPlayer.PlayerGui
-	:WaitForChild("MainUI")
-	:WaitForChild("MainFrame")
-
-local file = "A60Caption.txt"
-
-local url = "https://raw.githubusercontent.com/lynguyen26031993-design/-u/refs/heads/main/Place_131351567799504_TextLabel_A60Caption_1786338277.txt"
-
-if not isfile(file) then
-	writefile(file, game:HttpGet(url))
-end
-
-local objects = game:GetObjects(getcustomasset(file))
-
-local caption
-
-for _, v in ipairs(objects) do
-	v.Parent = MainFrame
-
-	if v:IsA("TextLabel") then
-		caption = v
-		caption.Visible = false
-		break
-	end
-end
-
-local CaptionOriginalTextTransparency = caption and caption.TextTransparency or 0
-local CaptionOriginalStrokeTransparency = caption and caption.TextStrokeTransparency or 1
-
-local function MakeGlitchedText(value)
-    local Characters = {}
-
-    for _, Codepoint in utf8.codes(value) do
-        table.insert(Characters, utf8.char(Codepoint))
-    end
-
-    if #Characters == 0 then
-        return value
-    end
-
-    local Index = math.random(1, #Characters)
-    if Characters[Index] ~= " " then
-        Characters[Index] = math.random(1, 2) == 1 and "☐" or "⌷"
-    end
-
-    return table.concat(Characters)
-end
-
-local CaptionToken = 0
-local ThemeEnded = false
-local ActiveCountdownGui
-
-Caption = function(text, duration)
-    if ThemeEnded then
-        return
-    end
-
-    CaptionToken += 1
-    local Token = CaptionToken
-
-    task.spawn(function()
-        if not caption or not caption.Parent or ThemeEnded then
-            return
-        end
-
-        local OriginalTextTransparency = CaptionOriginalTextTransparency
-        local OriginalStrokeTransparency = CaptionOriginalStrokeTransparency
-
-        caption.Text = text
-        caption.TextTransparency = OriginalTextTransparency
-        caption.TextStrokeTransparency = OriginalStrokeTransparency
-        caption.Visible = true
-
-        local EndAt = os.clock() + duration
-
-        while Token == CaptionToken and caption and caption.Parent and os.clock() < EndAt and not ThemeEnded do
-            caption.Text = MakeGlitchedText(text)
-            caption.TextTransparency = math.random(10, 45) / 100
-            caption.TextStrokeTransparency = math.clamp(OriginalStrokeTransparency + math.random(5, 25) / 100, 0, 1)
-            task.wait(0.035)
-
-            if Token ~= CaptionToken or ThemeEnded then
-                break
-            end
-
-            caption.Text = text
-            caption.TextTransparency = OriginalTextTransparency
-            caption.TextStrokeTransparency = OriginalStrokeTransparency
-
-            if math.random(1, 5) == 1 then
-                caption.Visible = false
-                task.wait(0.025)
-                if Token == CaptionToken and caption and caption.Parent and not ThemeEnded then
-                    caption.Visible = true
-                end
-            end
-
-            task.wait(0.075)
-        end
-
-        if Token == CaptionToken and caption and caption.Parent then
-            caption.Text = text
-            caption.TextTransparency = OriginalTextTransparency
-            caption.TextStrokeTransparency = OriginalStrokeTransparency
-            caption.Visible = false
-        end
-    end)
-end
-
-local function ClearCaptions()
-    ThemeEnded = true
-    CaptionToken += 1
-
-    if caption and caption.Parent then
-        caption.Text = ""
-        caption.Visible = false
-        caption:Destroy()
-    end
-
-    caption = nil
-
-    if ActiveCountdownGui and ActiveCountdownGui.Parent then
-        ActiveCountdownGui:Destroy()
-    end
-
-    ActiveCountdownGui = nil
-end
-
-LocalPlayer.CharacterAdded:Connect(function()
-    task.spawn(function()
-        if ThemeEnded then
-            return
-        end
-
-        local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
-        local NewMainUI = PlayerGui:WaitForChild("MainUI", 30)
-        local NewMainFrame = NewMainUI and NewMainUI:WaitForChild("MainFrame", 30)
-
-        if ThemeEnded or not NewMainFrame then
-            return
-        end
-
-        if caption and caption.Parent and caption:IsDescendantOf(NewMainFrame) then
-            return
-        end
-
-        local Success, NewObjects = pcall(function()
-            return game:GetObjects(getcustomasset(file))
-        end)
-
-        if not Success or not NewObjects then
-            return
-        end
-
-        for _, Object in ipairs(NewObjects) do
-            if ThemeEnded then
-                Object:Destroy()
-            else
-                Object.Parent = NewMainFrame
-                if Object:IsA("TextLabel") then
-                    if not caption or not caption.Parent or not caption:IsDescendantOf(NewMainFrame) then
-                        caption = Object
-                        caption.Text = ""
-                        caption.Visible = false
-                    end
-                end
-            end
-        end
-    end)
-end)
-
-if SyncRandomInt(1, 2) == 1 then
-    task.spawn(function()
-        AddArtifacts(5)
-    end)
-else
-    local ReplicatedStorage = game:GetService("ReplicatedStorage")
-    local CurrentRooms = workspace:WaitForChild("CurrentRooms")
-    local LatestRoom = ReplicatedStorage.GameData:WaitForChild("LatestRoom")
-    local Module_Events = require(ReplicatedStorage.ModulesClient.Module_Events)
-
-    local Room = CurrentRooms:FindFirstChild(tostring(LatestRoom.Value))
-
-    if Room then
-        Module_Events.flicker(Room, 1)
-    end
-
-    local TweenService = game:GetService("TweenService")
-
-    for _, Obj in ipairs(CurrentRooms:GetDescendants()) do
-        if Obj:IsA("BasePart") and Obj.Material == Enum.Material.Neon then
-            local OriginalColor = Obj.Color
-            Obj.Color = Color3.new(1, 0, 0)
-
-            TweenService:Create(
-                Obj,
-                TweenInfo.new(1, Enum.EasingStyle.Linear),
-                {Color = OriginalColor}
-            ):Play()
-        elseif Obj:IsA("PointLight")
-            or Obj:IsA("SpotLight")
-            or Obj:IsA("SurfaceLight") then
-            local OriginalColor = Obj.Color
-            Obj.Color = Color3.new(1, 0, 0)
-
-            TweenService:Create(
-                Obj,
-                TweenInfo.new(1, Enum.EasingStyle.Linear),
-                {Color = OriginalColor}
-            ):Play()
-        end
-    end
-end
-
-task.wait(15)
-local LatestRoom = ReplicatedStorage:WaitForChild("GameData"):WaitForChild("LatestRoom")
-local FirstMusicPhaseStartedAt = os.clock()
-local FirstMusicPhaseTargetRoom = (tonumber(LatestRoom.Value) or 0) + 3
-breaking:Play()
-
-if SyncRandomInt(1, 2) == 1 then
-    Caption("nice to see you again, old friend.", 3)
-else
-    Caption("don't fail this time.", 3)
-end
-
-local RandomCaptions = {
-	"found you.",
-	"which one was your favorite?",
-	"this place intrigues me.",
-	"i see you.",
-	"expendable.",
-	"we meet again.",
-	"i see all, but you'll see nothing.",
-	"remember me?",
-	"everywhere you go, everywhere i am.",
-	"i remember you, expendable.",
-	"let's try another one.",
-	"i will always watch over you.",
-	"this is fun. let's try another one.",
-	"having fun?"
+local CONFIG = {
+    DeathMuteDuration = 14,
+    ReducedEffects = false,
+    GlitchSpeed = 4,
+    GrainRefreshHz = 200,
+    FinalGrainTransparency = 0.8,
+    FinalGrainFadeTime = 2.6,
+    RoomCorruption = true,
+    NumericHudCorruption = true,
+    NumericHudRefreshHz = 8,
+    NumericHudObjectsPerFrame = 12,
+    FakeCounterDuration = 40,
+    FakeCounterDelayMin = 8,
+    FakeCounterDelayMax = 30,
+    FakeCounterShakeHz = 40,
+    FakeCounterShakePixels = 5,
+    FakeCounterRecoveryTime = .55,
+    RoomMaterialChance = 0.82,
+    RoomHideChance = 0.60,
+    RoomObjectsPerBatch = 6,
+    RoomBatchInterval = 0.035,
+    RoomBatchBudget = 0.001,
+    RoomRestorePerFrame = 12,
+    FinalFallbackGrainHz = 60,
+    RedLightPauseMin = 5,
+    RedLightPauseMax = 11,
+    RedLightDurationMin = 0.35,
+    RedLightDurationMax = 0.75,
+    RedLightFadeInFraction = 0.40,
+    RedLightFadeOutFraction = 0.50,
+    RedLightUpdateHz = 30,
+    AllowLegacyGrainDownload = true,
+    CameraShake = true,
+    AudioReactive = true,
+    UseOptionalSounds = true,
+    UseSpawnAsImpact = true,
+    UseRoomRedWarning = true,
+    RestorePreviousThemeOnFinish = false,
+    FirstMinTime = 45,
+    FirstRooms = 4,
+    M1EndPause = 2,
+    M2EndPause = 2,
+    WarningTime = 15,
+    SecondMinTime = 90,
+    SecondRooms = 15,
+    StaticSoundId = "rbxassetid://78206015664727",
+    StaticMaxVolume = 0.36,
+    DisplayOrder = 5,
+    BassDisplayOrder = -1000,
+    BassBarWidth = 2,
+    BassBarCount = 96,
+    BassMaxHeight = 76,
+    BassUpdateHz = 24,
+    ResourceTimeout = 15,
 }
 
-for i = #RandomCaptions, 2, -1 do
-	local j = SyncRandomInt(1, i)
-	RandomCaptions[i], RandomCaptions[j] = RandomCaptions[j], RandomCaptions[i]
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
+local ContentProvider = game:GetService("ContentProvider")
+local HttpService = game:GetService("HttpService")
+local env = type(getgenv) == "function" and getgenv() or _G
+local player = Players.LocalPlayer
+while not player do
+    task.wait(.1)
+    player = Players.LocalPlayer
+end
+local initialCharacter = player.Character or player.CharacterAdded:Wait()
+while not initialCharacter or not initialCharacter.Parent do
+    task.wait(.1)
+    initialCharacter = player.Character
+end
+if env.MultiMonsterRealityRunning then
+    warn("[MultiMonster] Already running; cancel it before restarting.")
+    return
 end
 
-local RandomCaptionIndex = 1
+local token = {}
+env.MultiMonsterRealityRunning = token
 
-local function TriggerRandomCaption()
-	if ThemeEnded or RandomCaptionIndex > #RandomCaptions then
-		return
-	end
+local alive = true
+local cleaned = false
+local completed = false
+local connections, owned, tweens = {}, {}, {}
+local cameraShaker, oldTheme, oldVolume, oldWasPlaying, oldTime
+local gui, correction, blur
+local music = {}
+local eqs = {}
+local muteGroups = {}
+local deathMuteUntil = 0
+local phase = "INIT"
+local state = {
+    target = 0, intensity = 0, hit = 0, loudness = 0,
+    remaining = CONFIG.SecondRooms, roomCount = 0,
+    phaseAt = os.clock(), subtitleUntil = 0, subtitleAt = 0,
+    subtitle = "", ghostUntil = 0, nextGhost = math.huge,
+    counterOn = false, counterAt = 0, counterFade = 1,
+    fakeCounterStart = math.huge, fakeCounterEnd = math.huge, fakeCounterActive = false,
+    fakeRecoveryAt = -math.huge,
+    nextGlitch = 0, nextNoise = 0, nextText = 0, nextHeartbeat = 0,
+    ringAt = -100, ringPower = 0, ringDuration = 0.75,
+    finishAt = 0, status = "", statusUntil = 0,
+}
+local fxRandom = Random.new()
+local syncRandom
+local finalCountConnection
+local spawnSound: Sound? = nil
+local heartbeatSound: Sound? = nil
+local impactSound: Sound? = nil
+local doorTickSound: Sound? = nil
+local staticSound: Sound? = nil
+local sceneTweens = {}
+local originalColors = {}
+local roomOriginals = {}
+local pulseColors = {}
+local roomConnections = {}
+local roomActive = false
+local roomGeneration = 0
+local hudActive = false
+local hudGeneration = 0
+local hudCandidates = {}
+local hudStates = {}
+local hudConnections = {}
+local hudOverlayName = "MultiMonsterNumericCorruption"
 
-	Caption(RandomCaptions[RandomCaptionIndex], 3)
-	RandomCaptionIndex += 1
+local function restoreHudObject(obj)
+    local saved = hudStates[obj]
+    if not saved then return end
+    hudStates[obj] = nil
+    pcall(function()
+        if obj.TextTransparency == 1 then obj.TextTransparency = saved.alpha end
+        if obj.TextStrokeTransparency == 1 then obj.TextStrokeTransparency = saved.stroke end
+    end)
+    pcall(function() saved.overlay:Destroy() end)
 end
 
-task.spawn(function()
-	while RandomCaptionIndex <= #RandomCaptions and not ThemeEnded do
-		task.wait(SyncRandomInt(15, 25))
-
-		if not ThemeEnded and RandomCaptionIndex <= #RandomCaptions then
-			TriggerRandomCaption()
-		end
-	end
-end)
-
-local function WaitForFirstMusicPhaseEnd()
-	while not ThemeEnded do
-		local RoomReady = (tonumber(LatestRoom.Value) or 0) >= FirstMusicPhaseTargetRoom
-		local TimeReady = os.clock() - FirstMusicPhaseStartedAt >= 45
-
-		if RoomReady and TimeReady then
-			return true
-		end
-
-		task.wait(0.1)
-	end
-
-	return false
+local function restoreNumericHud()
+    hudActive = false
+    hudGeneration += 1
+    for _, connection in ipairs(hudConnections) do
+        pcall(function() connection:Disconnect() end)
+    end
+    table.clear(hudConnections)
+    for obj in pairs(hudStates) do restoreHudObject(obj) end
+    table.clear(hudCandidates)
 end
 
-if not WaitForFirstMusicPhaseEnd() then
-	return
+local function restoreRoomObject(obj)
+    local saved = roomOriginals[obj]
+    if not saved then return end
+    roomOriginals[obj] = nil
+    local function restoreProperty(property, entry)
+        pcall(function()
+            if obj[property] == entry.applied then
+                obj[property] = entry.original
+            end
+        end)
+    end
+    if saved.Material then restoreProperty("Material",saved.Material) end
+    if saved.MaterialVariant then restoreProperty("MaterialVariant",saved.MaterialVariant) end
+    for property, entry in pairs(saved) do
+        if property~="Material" and property~="MaterialVariant" then
+            restoreProperty(property,entry)
+        end
+    end
 end
 
-local SecondMusicPhaseStartedAt = os.clock()
+local function restorePulseColor(obj)
+    local saved = pulseColors[obj]
+    if not saved then return end
+    pulseColors[obj] = nil
+    pcall(function()
+        if obj.Parent and obj.Color == saved.applied then
+            obj.Color = saved.original
+        end
+    end)
+end
 
-breaking:Stop()
-breaking2:Stop()
-breaking3:Stop()
-breaking5.Volume = 1
+local function restorePulseColors()
+    for obj in pairs(pulseColors) do restorePulseColor(obj) end
+end
 
-Caption("this was fun.", 3)
+local function restoreRooms(sliced)
+    roomActive = false
+    roomGeneration += 1
+    for _, connection in ipairs(roomConnections) do
+        pcall(function() connection:Disconnect() end)
+    end
+    table.clear(roomConnections)
+    if sliced then
+        task.spawn(function()
+            while alive and next(roomOriginals) do
+                for _ = 1, CONFIG.RoomRestorePerFrame do
+                    local obj = next(roomOriginals)
+                    if not obj then break end
+                    restoreRoomObject(obj)
+                end
+                RunService.Heartbeat:Wait()
+            end
+        end)
+    else
+        restorePulseColors()
+        for obj in pairs(roomOriginals) do restoreRoomObject(obj) end
+    end
+end
 
-task.wait(7)
+local function clamp(v, lo, hi) return math.clamp(v, lo, hi) end
+local function lerp(a,b,t) return a + (b-a)*t end
+local function damp(a,b,speed,dt) return lerp(a,b,1-math.exp(-speed*dt)) end
+local function clock() return os.clock() end
+local function glitchSpeed()
+    if CONFIG.ReducedEffects then return 1 end
+    return clamp(CONFIG.GlitchSpeed, 1, 6)
+end
+local function keep(obj)
+    if not alive then obj:Destroy(); error("Event cancelled") end
+    table.insert(owned, obj)
+    return obj
+end
+local function connect(signal, fn)
+    local connection = signal:Connect(fn)
+    table.insert(connections, connection)
+    return connection
+end
+local function tween(obj, duration, props)
+    local t = TweenService:Create(obj, TweenInfo.new(duration, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), props)
+    table.insert(tweens, t)
+    t:Play()
+    return t
+end
+local function child(parent, name, optional)
+    local obj = parent:FindFirstChild(name)
+    if not obj and not optional then obj = parent:WaitForChild(name, CONFIG.ResourceTimeout) end
+    if not alive then error("Event cancelled") end
+    if not obj and not optional then error("Missing dependency: " .. parent:GetFullName() .. "." .. name) end
+    return obj
+end
+local function pause(seconds)
+    local untilTime = clock()+seconds
+    while alive and clock()<untilTime do task.wait(math.min(0.08, math.max(0,untilTime-clock()))) end
+    return alive
+end
+local function startDeathMute()
+    local activeCharacter, activeHumanoid
+    local healthConnection, diedConnection, childConnection
+    local zeroSeen = false
+    local function applyMute(volume)
+        for _, group in pairs(muteGroups) do
+            if group.Parent then group.Volume = volume end
+        end
+    end
+    local function death()
+        if not alive or zeroSeen then return end
+        zeroSeen = true
+        deathMuteUntil = clock()+CONFIG.DeathMuteDuration
+        local deadline = deathMuteUntil
+        applyMute(0)
+        task.delay(CONFIG.DeathMuteDuration,function()
+            while alive and deathMuteUntil == deadline and clock()<deadline do
+                task.wait(math.max(.01,deadline-clock()))
+            end
+            if alive and deathMuteUntil == deadline then
+                deathMuteUntil = 0
+                applyMute(1)
+            end
+        end)
+    end
+    local function bindHumanoid(humanoid)
+        if not alive or activeHumanoid == humanoid then return end
+        if healthConnection then healthConnection:Disconnect() end
+        if diedConnection then diedConnection:Disconnect() end
+        activeHumanoid = humanoid
+        zeroSeen = false
+        local function healthChanged(health)
+            if not alive or activeHumanoid ~= humanoid then return end
+            if health <= 0 then death() else zeroSeen = false end
+        end
+        healthConnection = connect(humanoid.HealthChanged,healthChanged)
+        diedConnection = connect(humanoid.Died,function()
+            if activeHumanoid == humanoid then death() end
+        end)
+        healthChanged(humanoid.Health)
+    end
+    local function bindCharacter(character)
+        if not alive or activeCharacter == character then return end
+        if healthConnection then healthConnection:Disconnect() end
+        if diedConnection then diedConnection:Disconnect() end
+        if childConnection then childConnection:Disconnect() end
+        activeCharacter = character
+        activeHumanoid = nil
+        zeroSeen = false
+        childConnection = connect(character.ChildAdded,function(obj)
+            if activeCharacter == character and obj:IsA("Humanoid") then bindHumanoid(obj) end
+        end)
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        if humanoid then bindHumanoid(humanoid) end
+    end
+    connect(player.CharacterAdded,bindCharacter)
+    if player.Character then bindCharacter(player.Character) end
+end
+local function cleanup(success)
+    if cleaned then return end
+    cleaned = true
+    alive = false
+    for _, c in ipairs(connections) do pcall(function() c:Disconnect() end) end
+    for _, t in ipairs(tweens) do pcall(function() t:Cancel() end) end
+    for _, t in ipairs(sceneTweens) do pcall(function() t:Cancel() end) end
+    for obj, color in pairs(originalColors) do
+        pcall(function() if obj.Parent then obj.Color = color end end)
+    end
+    restoreNumericHud()
+    restoreRooms()
+    if cameraShaker then pcall(function() cameraShaker:Stop() end) end
+    for i = #owned, 1, -1 do pcall(function() owned[i]:Destroy() end) end
+    if oldTheme and oldTheme.Parent then
+        pcall(function()
+            oldTheme.Volume = oldVolume
+            if (not success or CONFIG.RestorePreviousThemeOnFinish) and oldWasPlaying then
+                if not oldTheme.IsPlaying then oldTheme:Play(); oldTheme.TimePosition = oldTime end
+            end
+        end)
+    end
+    if env.MultiMonsterRealityRunning == token then
+        env.multi = false
+        env.spam = false
+        if not success then env.MultiMonsterAchievementReady = false end
+        env.MultiMonsterRealityRunning = nil
+        env.MultiMonsterRealityCancel = nil
+    end
+end
+env.MultiMonsterRealityCancel = function() cleanup(false) end
 
-Caption("just kidding. pay attention.", 3)
+local function instance(class, parent, props)
+    local obj = Instance.new(class)
+    for k,v in pairs(props or {}) do obj[k] = v end
+    obj.Parent = parent
+    return obj
+end
+local function frame(parent, name, pos, size, color, transparency, z)
+    return instance("Frame", parent, {
+        Name=name, Position=pos, Size=size, BackgroundColor3=color,
+        BackgroundTransparency=transparency, BorderSizePixel=0,
+        Active=false, Selectable=false, ZIndex=z,
+    })
+end
+local BLACK = Color3.fromRGB(3, 2, 4)
+local RED = Color3.fromRGB(111, 13, 28)
+local PALE = Color3.fromRGB(229, 218, 218)
+local CYAN = Color3.fromRGB(52, 128, 145)
+local GHOST_RED = Color3.fromRGB(183, 40, 62)
+local FULL = UDim2.fromScale(1,1)
+local ZERO = UDim2.fromScale(0,0)
+local function label(parent, name, pos, size, color, z, font, maxSize)
+    local l = instance("TextLabel", parent, {
+        Name=name, Position=pos, Size=size, BackgroundTransparency=1,
+        BorderSizePixel=0, Text="", Font=font or Enum.Font.Oswald,
+        TextColor3=color, TextTransparency=1, TextStrokeTransparency=1,
+        TextScaled=true, TextWrapped=false, Active=false, Selectable=false, ZIndex=z,
+    })
+    instance("UITextSizeConstraint",l,{MinTextSize=9,MaxTextSize=maxSize or 42})
+    return l
+end
+local function textStack(parent, name, pos, size, maxSize, font, z)
+    local host = frame(parent,name,pos,size,BLACK,1,z)
+    local left = label(host,"RedGhost",ZERO,FULL,GHOST_RED,z+1,font,maxSize)
+    local right = label(host,"CyanGhost",ZERO,FULL,CYAN,z+1,font,maxSize)
+    local main = label(host,"Main",ZERO,FULL,PALE,z+2,font,maxSize)
+    return {host=host,left=left,right=right,main=main}
+end
+local function stackText(s, value)
+    s.main.Text=value; s.left.Text=value; s.right.Text=value
+end
+local function counterText(now)
+    if phase == "FINAL" and now >= state.fakeCounterStart and now < state.fakeCounterEnd then
+        return "A-99"
+    end
+    return "A-"..state.remaining
+end
+local function stackAlpha(s, a, offset, ghostAlpha)
+    a=clamp(a,0,1)
+    s.main.TextTransparency=1-a
+    s.main.TextStrokeTransparency=1-a*0.55
+    s.left.TextTransparency=1-clamp(a*ghostAlpha,0,1)
+    s.right.TextTransparency=1-clamp(a*ghostAlpha*0.75,0,1)
+    s.left.Position=UDim2.fromOffset(-offset,0)
+    s.right.Position=UDim2.fromOffset(offset,1)
+end
 
-task.wait(0.5)
+local root, tint, shock, ring, ringStroke, subtitle, counter, header, footer, ghost
+local counterScale
+local counterBasePosition = UDim2.fromScale(.5,.1225)
+local counterFakeRed = Color3.fromRGB(255,0,0)
+local legacyGrains = {}
+local legacyGrainIndex = 0
+local legacyGrainReady = false
+local proceduralGrainHidden = false
+local eye, eyeStroke, pupil
+local bassBars = {}
+local bassGui
+local bassNextUpdate, bassPreviousLoud, bassTransient, bassLastUpdate = 0, 0, 0, 0
+local eyeUntil=0
+local edges, scanlines, grains, glitchPool = {}, {}, {}, {}
+local function buildGui(playerGui)
+    gui = keep(instance("ScreenGui", playerGui, {
+        Name="MultiMonsterFX", IgnoreGuiInset=true, ResetOnSpawn=false,
+        DisplayOrder=CONFIG.DisplayOrder, ZIndexBehavior=Enum.ZIndexBehavior.Global,
+    }))
+    root=frame(gui,"RealityCorruption",ZERO,FULL,BLACK,1,1)
+    root.ClipsDescendants=true
+    tint=frame(root,"AtmosphericTint",ZERO,FULL,RED,1,2)
+    for _, spec in ipairs({
+        {0,0,0.37,1,0}, {0.63,0,0.37,1,180},
+        {0,0,1,0.36,90}, {0,0.64,1,0.36,270},
+    }) do
+        local e=frame(root,"VignetteEdge",UDim2.fromScale(spec[1],spec[2]),UDim2.fromScale(spec[3],spec[4]),BLACK,1,3)
+        instance("UIGradient",e,{
+            Rotation=spec[5],
+            Transparency=NumberSequence.new({
+                NumberSequenceKeypoint.new(0,0), NumberSequenceKeypoint.new(0.24,0.24),
+                NumberSequenceKeypoint.new(0.63,0.77), NumberSequenceKeypoint.new(1,1),
+            }),
+        })
+        table.insert(edges,e)
+    end
+    for i=1,(CONFIG.ReducedEffects and 20 or 48) do
+        local count=CONFIG.ReducedEffects and 20 or 48
+        scanlines[i]=frame(root,"Scanline",UDim2.fromScale(0,i/(count+1)),UDim2.new(1,0,0,1),BLACK,1,4)
+    end
+    for i=1,(CONFIG.ReducedEffects and 12 or 48) do
+        grains[i]=frame(root,"SignalGrain",ZERO,UDim2.fromOffset(2,1),PALE,1,5)
+    end
+    for i=1,(CONFIG.ReducedEffects and 6 or 16) do
+        local host=frame(root,"TearArtifact",ZERO,ZERO,BLACK,1,6)
+        host.Visible=false
+        local upper=frame(host,"RedFringe",UDim2.fromOffset(0,-1),UDim2.new(1,0,0,1),GHOST_RED,1,7)
+        local lower=frame(host,"CyanFringe",UDim2.new(0,0,1,0),UDim2.new(1,0,0,1),CYAN,1,7)
+        local border=instance("UIStroke",host,{Color=GHOST_RED,Thickness=1,Transparency=1})
+        glitchPool[i]={host=host,upper=upper,lower=lower,border=border,born=0,life=0,strength=0,kind=1}
+    end
+    shock=frame(root,"SoftImpact",ZERO,FULL,RED,1,8)
+    ring=frame(root,"ShockRing",UDim2.fromScale(.5,.5),UDim2.fromOffset(20,20),RED,1,9)
+    ring.AnchorPoint=Vector2.new(.5,.5)
+    instance("UICorner",ring,{CornerRadius=UDim.new(1,0)})
+    ringStroke=instance("UIStroke",ring,{Color=GHOST_RED,Thickness=2,Transparency=1})
+    ring.Visible=false
+    counter=textStack(root,"Countdown",UDim2.fromScale(.31,.075),UDim2.fromScale(.38,.095),58,Enum.Font.Oswald,20)
+    counterScale=instance("UIScale",counter.host,{Scale=1})
+    counter.host.AnchorPoint=Vector2.new(.5,.5)
+    counter.host.Position=counterBasePosition
+    header=label(root,"CounterHeader",UDim2.fromScale(.24,.045),UDim2.fromScale(.52,.028),PALE,22,Enum.Font.Oswald,14)
+    subtitle=textStack(root,"Caption",UDim2.fromScale(.09,.77),UDim2.fromScale(.82,.075),30,Enum.Font.Oswald,23)
+    footer=label(root,"SignalStatus",UDim2.fromScale(.025,.91),UDim2.fromScale(.42,.025),GHOST_RED,22,Enum.Font.Oswald,13)
+    footer.TextXAlignment=Enum.TextXAlignment.Left
+    bassGui = keep(instance("ScreenGui",playerGui,{
+        Name="MultiMonsterBassFX", IgnoreGuiInset=true, ResetOnSpawn=false,
+        DisplayOrder=CONFIG.BassDisplayOrder, ZIndexBehavior=Enum.ZIndexBehavior.Global, Enabled=false,
+    }))
+    local bassRoot = frame(bassGui,"BassRoot",ZERO,FULL,BLACK,1,1)
+    bassRoot.ClipsDescendants = true
+    local bassCount = CONFIG.ReducedEffects and 48 or CONFIG.BassBarCount
+    for n=1,bassCount do
+        local x = (n-.5)/bassCount
+        local color = Color3.fromRGB(207,37,55)
+        local size = UDim2.fromOffset(CONFIG.BassBarWidth,2)
+        local bottom = frame(bassRoot,"M4BassBottom",UDim2.fromScale(x,1),size,color,1,1)
+        local top = frame(bassRoot,"M4BassTop",UDim2.fromScale(x,0),size,color,1,1)
+        bottom.AnchorPoint = Vector2.new(.5,1)
+        top.AnchorPoint = Vector2.new(.5,0)
+        bassBars[n] = {bottom=bottom, top=top, index=n, seed=fxRandom:NextNumber(0,math.pi*2), height=2, width=CONFIG.BassBarWidth, alpha=1}
+    end
+    ghost=label(root,"PeripheralMessage",UDim2.fromScale(.06,.45),UDim2.fromScale(.32,.032),PALE,22,Enum.Font.Oswald,15)
+    ghost.TextXAlignment=Enum.TextXAlignment.Left
+    eye=frame(root,"PeripheralEye",UDim2.fromScale(.12,.43),UDim2.fromOffset(64,24),BLACK,1,22)
+    instance("UICorner",eye,{CornerRadius=UDim.new(1,0)})
+    eyeStroke=instance("UIStroke",eye,{Color=GHOST_RED,Thickness=1,Transparency=1})
+    pupil=frame(eye,"Pupil",UDim2.fromScale(.40,.12),UDim2.fromScale(.20,.76),GHOST_RED,1,23)
+    instance("UICorner",pupil,{CornerRadius=UDim.new(1,0)})
+    correction=keep(instance("ColorCorrectionEffect",Lighting,{
+        Name="MultiMonsterRealityColor",Enabled=false,Brightness=0,Contrast=0,Saturation=0,TintColor=Color3.new(1,1,1),
+    }))
+    blur=keep(instance("BlurEffect",Lighting,{Name="MultiMonsterRealityBlur",Size=0,Enabled=false}))
+end
 
-task.spawn(function()
-	local Players = game:GetService("Players")
-	local TweenService = game:GetService("TweenService")
-
-	local LP = Players.LocalPlayer
-	local LatestRoom = game.ReplicatedStorage.GameData.LatestRoom
-
-	local Gui = Instance.new("ScreenGui")
-	Gui.Parent = LP.PlayerGui
-	Gui.IgnoreGuiInset = true
-	Gui.ResetOnSpawn = false
-	ActiveCountdownGui = Gui
-
-	local Text = Instance.new("TextLabel")
-	Text.Size = UDim2.new(0, 200, 0, 50)
-	Text.Position = UDim2.new(0.5, -100, 0, 20)
-	Text.BackgroundTransparency = 1
-	Text.TextColor3 = Color3.fromRGB(204, 204, 204)
-	Text.Text = "A-15"
-	Text.TextSize = 50
-	Text.Font = Enum.Font.Oswald
-	Text.Parent = Gui
-
-    local CountdownBaseText = "A-15"
-    local CountdownGlitching = true
-    local CountdownTextTransparency = Text.TextTransparency
-
+local function startNumericHud()
+    if not CONFIG.NumericHudCorruption or hudActive then return end
+    hudActive = true
+    hudGeneration += 1
+    local generation = hudGeneration
+    local glyphs = {"#", "%", "?", "!", "/", "X", "0", "1", "7", "9", "☐", "⌷"}
+    local function valid()
+        return alive and hudActive and hudGeneration == generation and phase == "FINAL"
+    end
+    local function eligible(obj)
+        if not (obj:IsA("TextLabel") or obj:IsA("TextButton")) then return false end
+        if obj.Name == hudOverlayName or (gui and obj:IsDescendantOf(gui)) then return false end
+        if obj:FindFirstChildOfClass("UIListLayout") or obj:FindFirstChildOfClass("UIGridLayout")
+            or obj:FindFirstChildOfClass("UIPageLayout") or obj:FindFirstChildOfClass("UITableLayout") then return false end
+        return obj:IsDescendantOf(player)
+    end
+    local function track(obj)
+        if valid() and eligible(obj) then hudCandidates[obj] = true end
+    end
+    local function scramble(value)
+        local chars = {}
+        for _, cp in utf8.codes(value) do
+            local ch = utf8.char(cp)
+            if not string.match(ch, "%s") then
+                ch = glyphs[fxRandom:NextInteger(1,#glyphs)]
+            end
+            chars[#chars+1] = ch
+        end
+        return table.concat(chars)
+    end
+    local function refresh(obj)
+        if not obj.Parent or not obj:IsDescendantOf(player) then
+            restoreHudObject(obj); hudCandidates[obj] = nil; return
+        end
+        local value = obj.Text
+        if obj.RichText then value = obj.ContentText end
+        local saved = hudStates[obj]
+        if saved then
+            if obj.TextTransparency ~= 1 then saved.alpha = obj.TextTransparency end
+            if obj.TextStrokeTransparency ~= 1 then saved.stroke = obj.TextStrokeTransparency end
+        end
+        if not string.find(value, "%d") then restoreHudObject(obj); return end
+        if not saved then
+            if obj.TextTransparency >= 1 then return end
+            local overlay = Instance.new("TextLabel")
+            overlay.Name = hudOverlayName
+            overlay.BackgroundTransparency = 1
+            overlay.BorderSizePixel = 0
+            overlay.Size = UDim2.fromScale(1,1)
+            overlay.Position = UDim2.fromScale(0,0)
+            overlay.Active = false
+            overlay.Selectable = false
+            overlay.Interactable = false
+            overlay.RichText = false
+            saved = {overlay=overlay, alpha=obj.TextTransparency, stroke=obj.TextStrokeTransparency}
+            hudStates[obj] = saved
+            overlay.Parent = obj
+            local constraint = obj:FindFirstChildOfClass("UITextSizeConstraint")
+            if constraint then constraint:Clone().Parent = overlay end
+            local padding = obj:FindFirstChildOfClass("UIPadding")
+            if padding then padding:Clone().Parent = overlay end
+        end
+        local overlay = saved.overlay
+        if not overlay.Parent then restoreHudObject(obj); return end
+        local now = os.clock()
+        if not saved.nextStyle or now >= saved.nextStyle then
+            saved.nextStyle = now + .5
+            for _, property in ipairs({"FontFace","TextScaled","TextSize","TextWrapped",
+                "TextTruncate","TextXAlignment","TextYAlignment","LineHeight",
+                "TextStrokeColor3","TextColor3"}) do
+                if overlay[property] ~= obj[property] then overlay[property] = obj[property] end
+            end
+            if overlay.ZIndex ~= obj.ZIndex + 1 then overlay.ZIndex = obj.ZIndex + 1 end
+        end
+        overlay.Text = scramble(value)
+        local flicker = fxRandom:NextNumber(0, CONFIG.ReducedEffects and .10 or .28)
+        overlay.TextTransparency = saved.alpha + (1-saved.alpha)*flicker
+        overlay.TextStrokeTransparency = saved.stroke + (1-saved.stroke)*flicker
+        if obj.TextTransparency ~= 1 then obj.TextTransparency = 1 end
+        if obj.TextStrokeTransparency ~= 1 then obj.TextStrokeTransparency = 1 end
+    end
+    hudConnections[#hudConnections+1] = player.DescendantAdded:Connect(track)
+    hudConnections[#hudConnections+1] = player.DescendantRemoving:Connect(function(obj)
+        if hudCandidates[obj] then
+            hudCandidates[obj] = nil
+            restoreHudObject(obj)
+        end
+    end)
     task.spawn(function()
-        while CountdownGlitching and Text.Parent and not ThemeEnded do
-            Text.Text = MakeGlitchedText(CountdownBaseText)
-            Text.TextTransparency = math.random(8, 38) / 100
-            task.wait(0.035)
-            if CountdownGlitching and Text.Parent and not ThemeEnded then
-                Text.Text = CountdownBaseText
-                Text.TextTransparency = CountdownTextTransparency
-                if math.random(1, 6) == 1 then
-                    Text.Visible = false
-                    task.wait(0.025)
-                    if CountdownGlitching and Text.Parent and not ThemeEnded then
-                        Text.Visible = true
+        local scanned = 0
+        for _, obj in ipairs(player:GetDescendants()) do
+            if not valid() then return end
+            track(obj)
+            scanned += 1
+            if scanned >= 96 then scanned = 0; RunService.Heartbeat:Wait() end
+        end
+    end)
+    task.spawn(function()
+        local batch = {}
+        while valid() do
+            local started = os.clock()
+            table.clear(batch)
+            for obj in pairs(hudCandidates) do
+                batch[#batch+1] = obj
+            end
+            local processed = 0
+            for _, obj in ipairs(batch) do
+                if not valid() then return end
+                if hudCandidates[obj] then
+                    local ok = pcall(refresh,obj)
+                    if not ok then restoreHudObject(obj); hudCandidates[obj] = nil end
+                    processed += 1
+                    if processed >= CONFIG.NumericHudObjectsPerFrame then
+                        processed = 0
+                        RunService.Heartbeat:Wait()
                     end
                 end
             end
-            task.wait(0.075)
-        end
-        if Text.Parent then
-            Text.Text = CountdownBaseText
-            Text.TextTransparency = CountdownTextTransparency
-            Text.Visible = true
+            local interval = 1/math.max(1, CONFIG.ReducedEffects and 4 or CONFIG.NumericHudRefreshHz)
+            task.wait(math.max(0, interval - (os.clock()-started)))
         end
     end)
+end
 
-	local function WaitForNextRoom()
-		local PreviousRoom = LatestRoom.Value
-		while not ThemeEnded and LatestRoom.Value == PreviousRoom do
-			task.wait(0.1)
-		end
-		return not ThemeEnded
-	end
+local function prepareLegacyGrains(playerGui)
+    local function findFrames(container)
+        if not container then return nil end
+        local source = container.Name == "Jumpscare_Ripper" and container
+            or container:FindFirstChild("Jumpscare_Ripper", true)
+        if not source then return nil end
+        local result = {}
+        for index = 0, 11 do
+            local img = source:FindFirstChild("GrainImage"..index, true)
+            if not img or not (img:IsA("ImageLabel") or img:IsA("ImageButton"))
+                or img.Image == "" then return nil end
+            result[index+1] = {
+                Image=img.Image, ImageRectOffset=img.ImageRectOffset,
+                ImageRectSize=img.ImageRectSize,
+            }
+        end
+        return result
+    end
 
-	local Number = 15
+    local descriptors = findFrames(playerGui) or findFrames(ReplicatedStorage)
+    if not descriptors then
+        local getAsset = getcustomasset or getsynasset
+        if type(isfile) == "function" and type(getAsset) == "function" then
+            local ok, result = pcall(function()
+                local fileName = "Jumpscare_Ripper.txt"
+                if not isfile(fileName) then
+                    if not CONFIG.AllowLegacyGrainDownload or type(writefile) ~= "function" then
+                        return nil
+                    end
+                    writefile(fileName, game:HttpGet(
+                        "https://github.com/lynguyen26031993-design/-u/raw/refs/heads/main/Place_131351567799504_Frame_Jumpscare_Ripper_1790262146.txt"
+                    ))
+                end
+                local objects = game:GetObjects(getAsset(fileName))
+                for _, object in ipairs(objects) do
+                    local found = findFrames(object)
+                    if found and not descriptors then descriptors = found end
+                    object:Destroy()
+                end
+                return descriptors
+            end)
+            if ok then descriptors = result end
+        end
+    end
+    if not alive or not descriptors or not root or not root.Parent then return end
+    for index, spec in ipairs(descriptors) do
+        local img = instance("ImageLabel", root, {
+            Name="GrainImage"..(index-1), Position=ZERO, Size=FULL,
+            BackgroundTransparency=1, BorderSizePixel=0,
+            Image=spec.Image, ImageRectOffset=spec.ImageRectOffset,
+            ImageRectSize=spec.ImageRectSize, ImageColor3=Color3.new(1,1,1),
+            ImageTransparency=1, ScaleType=Enum.ScaleType.Stretch,
+            ZIndex=5, Active=false, Selectable=false, Visible=false,
+        })
+        legacyGrains[index] = img
+    end
+    local ok = pcall(function() ContentProvider:PreloadAsync(legacyGrains) end)
+    if not alive or not ok then return end
+    local deadline = clock()+5
+    while alive and clock()<deadline do
+        local allLoaded = #legacyGrains == 12
+        for _, img in ipairs(legacyGrains) do
+            if not img.IsLoaded then allLoaded=false; break end
+        end
+        if allLoaded then legacyGrainReady=true; return end
+        task.wait(.1)
+    end
+end
 
-	while Number > 1 and not ThemeEnded do
-		if not WaitForNextRoom() then
-			return
-		end
+local function setPhase(name,target)
+    phase=name; state.phaseAt=clock(); state.target=target
+    if name=="RELIEF" or name=="FINISH" then
+        state.ghostUntil=0; state.nextGhost=math.huge; state.hit=0; eyeUntil=0
+        for _,g in ipairs(glitchPool) do g.host.Visible=false; g.life=0 end
+    else
+        state.nextGhost=clock()+fxRandom:NextNumber(9,17)
+        state.nextGlitch=clock()+fxRandom:NextNumber(1,3)/glitchSpeed()
+    end
+end
+local function caption(text,duration)
+    state.subtitle=text; state.subtitleAt=clock(); state.subtitleUntil=clock()+duration
+    stackText(subtitle,text)
+end
+local function status(text,duration)
+    state.status=text; state.statusUntil=clock()+duration
+end
+local function corrupt(text)
+    local chars={}
+    for _,cp in utf8.codes(text) do table.insert(chars,utf8.char(cp)) end
+    if #chars==0 then return text end
+    local i=fxRandom:NextInteger(1,#chars)
+    if chars[i]~=" " then chars[i]=fxRandom:NextInteger(1,2)==1 and "☐" or "⌷" end
+    return table.concat(chars)
+end
+local function spawnGlitches(count,power)
+    if CONFIG.ReducedEffects then count=math.min(count,2); power=power*.6 end
+    local now=clock()
+    for _=1,count do
+        local g
+        for _,item in ipairs(glitchPool) do
+            if item.life==0 or now-item.born>=item.life then g=item; break end
+        end
+        if not g then break end
+        local kind=fxRandom:NextInteger(1,10)
+        g.kind=kind; g.born=now; g.life=fxRandom:NextNumber(.55,1.65)/math.sqrt(glitchSpeed()); g.strength=power
+        local w=kind<=4 and fxRandom:NextNumber(.45,1.05) or fxRandom:NextNumber(.035,.29)
+        local h=kind<=7 and fxRandom:NextInteger(1,5) or fxRandom:NextInteger(6,23)
+        g.host.Position=UDim2.fromScale(fxRandom:NextNumber(-.05,math.max(0,1-w)),fxRandom:NextNumber(.015,.97))
+        g.host.Size=UDim2.new(w,0,0,h)
+        g.host.BackgroundColor3=kind==6 and GHOST_RED or BLACK
+        g.host.Visible=true
+    end
+end
+local function playOne(sound: Sound?, volume: number?)
+    if not sound or not sound.Parent then return end
+    sound.Volume=volume or sound.Volume
+    sound.TimePosition=0
+    sound:Play()
+end
+local function impact(power, strong)
+    state.hit=math.max(state.hit,power)
+    state.ringAt=clock(); state.ringPower=power
+    spawnGlitches(strong and 6 or 2,power)
+    if strong then
+        if CONFIG.UseOptionalSounds then
+            local selectedSound = impactSound
+            if not selectedSound and CONFIG.UseSpawnAsImpact then
+                selectedSound = spawnSound
+            end
+            playOne(selectedSound,.75)
+        end
+        if CONFIG.CameraShake and not CONFIG.ReducedEffects and cameraShaker then
+            pcall(function() cameraShaker:ShakeOnce(30,3,0.05,3,0,0.8) end)
+        end
+    elseif CONFIG.UseOptionalSounds then
+        playOne(doorTickSound,.35)
+    end
+end
 
-		Number -= 1
-		CountdownBaseText = "A-" .. Number
-		Text.Text = CountdownBaseText
-	end
+local function cloneSound(folder,name,runtimeName,looped,volume,required)
+    local src=child(folder,name,not required)
+    if not src or not src:IsA("Sound") then
+        if required then error("HardCoreSound."..name.." must be a Sound") end
+        return nil
+    end
+    local s=keep(src:Clone())
+    s.Name=runtimeName; s.Looped=looped; s.Volume=volume; s.PlaybackSpeed=1
+    s:Stop()
+    s.TimePosition=0
+    s.Parent=workspace
+    return s
+end
+local function makeMusic(folder)
+    music.M1=cloneSound(folder,"M1","A60ThemeLah",false,1.3,true)
+    music.M2=cloneSound(folder,"M2","SemiIntense",false,1.2,true)
+    music.M3=cloneSound(folder,"M3","Intense",true,1,true)
+    music.M4=cloneSound(folder,"M4","Final",true,1.3,true)
+    local soundService = game:GetService("SoundService")
+    for _, sound in pairs(music) do
+        local parentGroup = sound.SoundGroup or soundService
+        local group = muteGroups[parentGroup]
+        if not group then
+            group = keep(Instance.new("SoundGroup"))
+            group.Name = "MultiMonsterDeathMute"
+            group.Volume = clock()<deathMuteUntil and 0 or 1
+            group.Parent = parentGroup
+            muteGroups[parentGroup] = group
+        end
+        sound.SoundGroup = group
+    end
+    spawnSound=cloneSound(folder,"Spawn","Spawn",false,.75,false)
+    if CONFIG.UseOptionalSounds then
+        heartbeatSound=cloneSound(folder,"Heartbeat","MultiMonsterHeartbeat",false,.4,false)
+        impactSound=cloneSound(folder,"Impact","MultiMonsterImpact",false,.4,false)
+        doorTickSound=cloneSound(folder,"DoorTick","MultiMonsterDoorTick",false,.4,false)
+    end
+    staticSound=keep(instance("Sound",workspace,{
+        Name="MultiMonsterStatic",SoundId=CONFIG.StaticSoundId,Looped=true,Volume=0,
+    }))
+    for _,s in pairs(music) do
+        eqs[s]=instance("EqualizerSoundEffect",s,{Name="RealityEQ",LowGain=0,MidGain=0,HighGain=0})
+    end
+end
+local function waitMusicLoaded(sound)
+    local deadline=clock()+CONFIG.ResourceTimeout
+    while alive and sound.Parent and not sound.IsLoaded and clock()<deadline do
+        task.wait(.05)
+    end
+    if not alive then return false end
+    if not sound.Parent or not sound.IsLoaded or sound.TimeLength<=0 then
+        error("Unable to load required music: "..sound.Name)
+    end
+    return true
+end
+local function playMusicToEnd(sound,onTick,onStart)
+    if not waitMusicLoaded(sound) then return nil end
+    local endedAt=nil
+    local endConnection=connect(sound.Ended,function()
+        if alive then endedAt=clock() end
+    end)
+    sound.Looped=false
+    sound.TimePosition=0
+    sound:Play()
+    local deadline=clock()+sound.TimeLength/math.max(.01,sound.PlaybackSpeed)+CONFIG.ResourceTimeout
+    if onStart then onStart() end
+    while alive and not endedAt do
+        if not sound.Parent or clock()>deadline then
+            endConnection:Disconnect()
+            error("Music did not finish naturally: "..sound.Name)
+        end
+        if onTick then onTick() end
+        task.wait(.05)
+    end
+    endConnection:Disconnect()
+    if not alive then return nil end
+    return endedAt
+end
+local function stopFirstMusic()
+    for _,n in ipairs({"M1","M2","M3"}) do if music[n] then music[n]:Stop() end end
+end
+local function currentMusic()
+    if phase=="FINAL" or phase=="FINISH" then return music.M4 end
+    if phase=="FIRST" then
+        if music.M3.IsPlaying then return music.M3 end
+        if music.M2.IsPlaying then return music.M2 end
+        if music.M1.IsPlaying then return music.M1 end
+    end
+    return nil
+end
 
-	if ThemeEnded then
-		return
-	end
+local function update(dt)
+    if not alive then return end
+    dt=math.min(dt,.10)
+    local now=clock()
+    local age=now-state.phaseAt
+    state.intensity=damp(state.intensity,state.target,phase=="RELIEF" and 6 or 2.8,dt)
+    state.hit=state.hit*math.exp(-dt*4.1)
+    local i=state.intensity*(CONFIG.ReducedEffects and .52 or 1)
+    local h=state.hit*(CONFIG.ReducedEffects and .25 or 1)
+    local active=phase=="FIRST" or phase=="FINAL"
+    local track=currentMusic()
+    local loud=0
+    if CONFIG.AudioReactive and track and track.IsPlaying then loud=clamp(track.PlaybackLoudness/750,0,1) end
+    state.loudness=damp(state.loudness,loud,5,dt)
+    local bassActive = (phase=="FINAL" or phase=="FINISH") and music.M4 and music.M4.IsPlaying
+    if bassGui then
+        if bassGui.Enabled ~= (bassActive == true) then bassGui.Enabled = bassActive == true end
+        if bassActive and now >= bassNextUpdate then
+            local sampleDt = clamp(now-bassLastUpdate,1/120,.2)
+            bassLastUpdate = now
+            bassNextUpdate = now+1/math.max(1,CONFIG.ReducedEffects and 12 or CONFIG.BassUpdateHz)
+            local raw = clamp(music.M4.PlaybackLoudness/650,0,1)
+            local rise = math.max(0,raw-bassPreviousLoud)
+            bassPreviousLoud = raw
+            bassTransient = math.max(rise*2.2,bassTransient*math.exp(-sampleDt*16))
+            local bassFade = phase=="FINISH" and clamp(1-age/2.6,0,1) or 1
+            local bassPulseRate = .72+i*.55
+            local beat = math.max(0,math.sin(now*math.pi*2*bassPulseRate))^8
+            local viewport = root.AbsoluteSize
+            local maxHeight = math.min(CONFIG.ReducedEffects and 34 or CONFIG.BassMaxHeight, math.max(4,viewport.Y*.09))
+            local width = math.max(1,math.min(CONFIG.BassBarWidth,math.floor(viewport.X/#bassBars*.5)))
+            for _,entry in ipairs(bassBars) do
+                local wave = math.max(0,math.sin(now*math.pi*2*bassPulseRate+entry.seed))^3
+                local shape = .35+.65*math.abs(math.sin(entry.index*1.71+now*12+entry.seed))
+                local energy = clamp(raw*(.32+.68*shape)+bassTransient*(.40+.60*wave)+raw*beat*.38,0,1)
+                local height = math.max(1,math.floor((2+maxHeight*energy)*bassFade+.5))
+                if entry.height ~= height or entry.width ~= width then
+                    entry.height = height
+                    entry.width = width
+                    local size = UDim2.fromOffset(width,height)
+                    entry.bottom.Size = size
+                    entry.top.Size = size
+                end
+                local alpha = math.floor(clamp(1-bassFade*(.56+.39*energy),0,1)*32+.5)/32
+                if entry.alpha ~= alpha then
+                    entry.alpha = alpha
+                    entry.bottom.BackgroundTransparency = alpha
+                    entry.top.BackgroundTransparency = alpha
+                end
+            end
+        elseif not bassActive then
+            bassPreviousLoud = 0
+            bassTransient = 0
+            bassNextUpdate = 0
+        end
+    end
+    local breath=(math.sin(now*math.pi*2/(3.2-i*1.45))+1)*.5
+    local heartbeat=math.max(0,math.sin(now*math.pi*2*(.72+i*.55)))^6
+    local pulse=clamp(i*(.04+.035*breath+.03*state.loudness)+h*.045,0,.14)
+    tint.BackgroundTransparency=1-pulse
+    for _,e in ipairs(edges) do
+        e.BackgroundColor3=BLACK:Lerp(RED,.34*i)
+        e.BackgroundTransparency=1-clamp(i*(.38+.14*breath+.045*heartbeat)+h*.05,0,.61)
+    end
+    if phase~="INIT" and phase~="WARNING" then
+        correction.Brightness=-.045*i-.018*h
+        correction.Contrast=.16*i
+        correction.Saturation=-.42*i
+        correction.TintColor=Color3.new(1,1,1):Lerp(Color3.fromRGB(255,193,188),i*.48)
+        blur.Size=CONFIG.ReducedEffects and 0 or clamp(h*3.2,0,3.2)
+    end
+    shock.BackgroundTransparency=1-clamp(h*.085,0,.085)
+    for _,line in ipairs(scanlines) do line.BackgroundTransparency=1-i*.10 end
+    local rp=(now-state.ringAt)/state.ringDuration
+    if rp>=0 and rp<1 and not CONFIG.ReducedEffects then
+        local viewport=root.AbsoluteSize
+        local diameter=math.max(2,math.max(viewport.X,viewport.Y)*(0.15+rp*1.4))
+        ring.Size=UDim2.fromOffset(diameter,diameter)
+        ringStroke.Transparency=1-clamp((1-rp)^2*state.ringPower*.46,0,1)
+        ring.Visible=true
+    else ring.Visible=false end
+    local grainInterval = CONFIG.ReducedEffects and .28 or 1/clamp(CONFIG.GrainRefreshHz,1,200)
+    local finalGrainPhase = phase=="FINAL" or phase=="FINISH"
+    local finalAlpha = 1-CONFIG.FinalGrainTransparency
+    if phase=="FINISH" then
+        finalAlpha = finalAlpha*(1-clamp(age/CONFIG.FinalGrainFadeTime,0,1))
+    end
+    if CONFIG.ReducedEffects then finalAlpha=finalAlpha*.5 end
+    local useLegacy = finalGrainPhase and legacyGrainReady
+    if finalGrainPhase and not useLegacy then
+        grainInterval = math.max(grainInterval,1/math.max(1,CONFIG.FinalFallbackGrainHz))
+    end
+    if phase~="INIT" and phase~="WARNING" and now>=state.nextNoise then
+        state.nextNoise=now-((now-state.nextNoise)%grainInterval)+grainInterval
+        if useLegacy then
+            if legacyGrains[legacyGrainIndex] then
+                legacyGrains[legacyGrainIndex].Visible=false
+            end
+            legacyGrainIndex=legacyGrainIndex%#legacyGrains+1
+            legacyGrains[legacyGrainIndex].ImageTransparency=1-finalAlpha
+            legacyGrains[legacyGrainIndex].Visible=true
+        else
+            for _,grain in ipairs(grains) do
+                grain.Position=UDim2.fromScale(fxRandom:NextNumber(),fxRandom:NextNumber())
+                grain.Size=UDim2.fromOffset(fxRandom:NextInteger(1,7),fxRandom:NextInteger(1,2))
+                grain.BackgroundColor3=fxRandom:NextInteger(1,4)==1 and GHOST_RED or PALE
+                local alpha=finalGrainPhase and finalAlpha or i*fxRandom:NextNumber(.035,.25)
+                grain.BackgroundTransparency=1-alpha
+            end
+        end
+    end
+    if useLegacy then
+        if not proceduralGrainHidden then
+            proceduralGrainHidden=true
+            for _,grain in ipairs(grains) do grain.Visible=false end
+        end
+        if legacyGrains[legacyGrainIndex] then
+            legacyGrains[legacyGrainIndex].ImageTransparency=1-finalAlpha
+        end
+    elseif phase=="FINISH" then
+        for _,grain in ipairs(grains) do
+            grain.BackgroundTransparency=1-finalAlpha
+        end
+    end
+    if active and now>=state.nextGlitch then
+        state.nextGlitch=now+lerp(8,2.6,i)*fxRandom:NextNumber(.8,1.35)/glitchSpeed()
+        spawnGlitches(i>.72 and 3 or 1,.25+i*.45)
+    end
+    for _,g in ipairs(glitchPool) do
+        if g.life>0 then
+            local p=(now-g.born)/g.life
+            if p>=1 then g.life=0; g.host.Visible=false
+            else
+                local fade=math.min(1,p*8,(1-p)*3)
+                local a=clamp(g.strength*fade*(.48+i*.2),0,.65)
+                g.host.BackgroundTransparency=1-a
+                g.upper.BackgroundTransparency=1-a*.8
+                g.lower.BackgroundTransparency=1-a*.55
+                g.border.Transparency=g.kind>=9 and 1-a*.7 or 1
+            end
+        end
+    end
+    if staticSound and staticSound.Parent then
+        local volume=(active or phase=="WARNING") and (CONFIG.StaticMaxVolume*(.25+.75*i)) or 0
+        staticSound.Volume=damp(staticSound.Volume,volume,3,dt)
+    end
+    if track and eqs[track] then
+        local eq=eqs[track]
+        eq.LowGain=2*i; eq.HighGain=-2.5*i-3*h; eq.MidGain=-.5*i
+    end
+    if active and phase=="FINAL" and heartbeatSound and now>=state.nextHeartbeat then
+        state.nextHeartbeat=now+lerp(1.3,.68,i)
+        playOne(heartbeatSound,.16+i*.22)
+    end
+    if (phase=="FIRST" or phase=="FINAL") and now>=state.nextGhost and not CONFIG.ReducedEffects then
+        local messages={"still here.","behind you.","i remember.","keep moving.","not alone.","NO SIGNAL"}
+        ghost.Text=messages[fxRandom:NextInteger(1,#messages)]
+        local side=fxRandom:NextInteger(1,2)
+        ghost.Position=UDim2.fromScale(side==1 and .045 or .64,fxRandom:NextNumber(.28,.64))
+        ghost.TextXAlignment=side==1 and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right
+        state.ghostUntil=now+1.05; state.nextGhost=now+fxRandom:NextNumber(13,24)
+        if phase=="FINAL" and fxRandom:NextNumber()<.28 then
+            eye.Position=UDim2.fromScale(side==1 and .075 or .84,fxRandom:NextNumber(.30,.65))
+            eyeUntil=now+1.7; state.ghostUntil=0
+        elseif phase=="FINAL" and fxRandom:NextNumber()<.18 then
+            ghost.Text="SIGNAL ERROR"
+        end
+    end
+    ghost.TextTransparency=1-clamp((state.ghostUntil-now)*.5,0,.43)
+    local ea=clamp(math.min((eyeUntil-now)*.6,(now-(eyeUntil-1.7))*1.7),0,.40)
+    eyeStroke.Transparency=1-ea; pupil.BackgroundTransparency=1-ea*.6
+    local subLeft=state.subtitleUntil-now
+    local sa=clamp(math.min((now-state.subtitleAt)*5,subLeft*3),0,1)
+    local fakeActive = phase=="FINAL" and now>=state.fakeCounterStart and now<state.fakeCounterEnd
+    if state.fakeCounterActive ~= fakeActive then
+        state.fakeCounterActive = fakeActive
+        state.counterAt = now
+        state.fakeRecoveryAt = fakeActive and -math.huge or now
+        stackText(counter,counterText(now))
+    end
+    local recoveryAge = now-state.fakeRecoveryAt
+    local recovering = state.counterOn and not fakeActive and recoveryAge < CONFIG.FakeCounterRecoveryTime
+    local counterAge=now-state.counterAt
+    local counterAlpha=state.counterOn and state.counterFade or 0
+    local glitchText=now>=state.nextText
+    if glitchText then
+        state.nextText=now+.16
+        if sa>0 then
+            local value=state.subtitle
+            if active and not CONFIG.ReducedEffects and fxRandom:NextNumber()<.20*i then value=corrupt(value) end
+            stackText(subtitle,value)
+        end
+        if state.counterOn then
+            local value=counterText(now)
+            if not fakeActive and not recovering and counterAge<.18 and not CONFIG.ReducedEffects then value=corrupt(value) end
+            stackText(counter,value)
+        end
+    end
+    stackAlpha(subtitle,sa,CONFIG.ReducedEffects and 0 or 1+3*i,active and (CONFIG.ReducedEffects and .10 or .18+.25*i) or 0)
+    local color=PALE:Lerp(Color3.fromRGB(255,103,115),clamp((5-state.remaining)/4,0,1)*.85)
+    local shownColor = color
+    local position = counterBasePosition
+    local rotation = 0
+    local scale = 1+(CONFIG.ReducedEffects and .025 or .10)*math.exp(-math.max(0,counterAge)*7)
+    local fringe = CONFIG.ReducedEffects and 0 or 1+3*i+4*h
+    if fakeActive then
+        shownColor = counterFakeRed
+        if not CONFIG.ReducedEffects then
+            local tick = math.floor((now-state.fakeCounterStart)*CONFIG.FakeCounterShakeHz)
+            local x = math.sin(tick*2.31)*CONFIG.FakeCounterShakePixels
+            local y = math.cos(tick*3.17)*CONFIG.FakeCounterShakePixels*.6
+            position = counterBasePosition + UDim2.fromOffset(math.round(x),math.round(y))
+            rotation = math.sin(tick*1.93)*1.8
+            scale = 1+.035*math.sin(tick*2.7)
+            fringe = 4+math.abs(math.sin(tick*1.71))*3
+        end
+    elseif recovering then
+        local p = clamp(recoveryAge/CONFIG.FakeCounterRecoveryTime,0,1)
+        shownColor = counterFakeRed:Lerp(color,p)
+        if not CONFIG.ReducedEffects then
+            local decay = (1-p)^2
+            scale = 1+.20*decay*math.cos(p*math.pi*3)
+            rotation = 2*decay*math.sin(p*math.pi*4)
+            position = counterBasePosition + UDim2.fromOffset(0,math.round(-6*decay*math.sin(p*math.pi)))
+            fringe = fringe+6*decay
+        end
+    end
+    counter.main.TextColor3=shownColor
+    counter.host.Position=position
+    counter.host.Rotation=rotation
+    stackAlpha(counter,counterAlpha,fringe,CONFIG.ReducedEffects and .10 or .22+.24*i)
+    counterScale.Scale=scale
+    local stage=state.remaining>10 and "REALITY UNSTABLE" or state.remaining>5 and "CORRUPTION" or state.remaining>1 and "CRITICAL" or "COLLAPSE"
+    header.Text=stage; header.TextTransparency=1-counterAlpha*.64
+    header.TextColor3=color
+    local fa=clamp((state.statusUntil-now)*2,0,1)
+    footer.Text=state.status; footer.TextTransparency=1-fa*.66
+end
 
-	if not WaitForNextRoom() then
-		return
-	end
+local function redWarning(latestRoom)
+    if not CONFIG.UseRoomRedWarning then spawnGlitches(5,.55); return end
+    local rooms=workspace:FindFirstChild("CurrentRooms")
+    local room=rooms and rooms:FindFirstChild(tostring(latestRoom.Value))
+    if not room then spawnGlitches(5,.55); return end
+    for _,obj in ipairs(room:GetDescendants()) do
+        if obj:IsA("Light") or (obj:IsA("BasePart") and obj.Material==Enum.Material.Neon) then
+            local old=obj.Color
+            originalColors[obj]=old
+            local target=old:Lerp(Color3.fromRGB(255,50,65),CONFIG.ReducedEffects and .16 or .55)
+            local fadeIn=TweenService:Create(obj,TweenInfo.new(.30,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),{Color=target})
+            local fadeOut=TweenService:Create(obj,TweenInfo.new(1.10,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),{Color=old})
+            table.insert(sceneTweens,fadeIn)
+            table.insert(sceneTweens,fadeOut)
+            connect(fadeIn.Completed,function(playbackState)
+                if alive and obj.Parent and playbackState==Enum.PlaybackState.Completed then fadeOut:Play() end
+            end)
+            connect(fadeOut.Completed,function(playbackState)
+                if playbackState==Enum.PlaybackState.Completed then originalColors[obj]=nil end
+            end)
+            fadeIn:Play()
+        end
+    end
+end
 
-	while not ThemeEnded and os.clock() - SecondMusicPhaseStartedAt < 90 do
-		task.wait(0.1)
-	end
+local function startRoomCorruption()
+    if not CONFIG.RoomCorruption or CONFIG.ReducedEffects or roomActive then return end
+    local rooms = workspace:FindFirstChild("CurrentRooms")
+    if not rooms then return end
+    roomActive = true
+    roomGeneration += 1
+    local generation = roomGeneration
+    local redLight = Color3.fromRGB(255,35,49)
+    local redNeon = Color3.fromRGB(255,51,63)
+    local corruptionMaterial = Enum.Material.ForceField
+    local queue, lightObjects = {}, {}
+    local processed = setmetatable({}, {__mode="k"})
+    local cursor, tail = 1, 0
+    local function valid()
+        return alive and roomActive and roomGeneration == generation and phase=="FINAL"
+    end
+    local function change(obj, property, value)
+        local saved = roomOriginals[obj]
+        if saved and saved[property] then return false end
+        local ok, original = pcall(function() return obj[property] end)
+        if not ok or original == value then return false end
+        local changed = pcall(function() obj[property] = value end)
+        if changed then
+            if not saved then saved = {}; roomOriginals[obj] = saved end
+            saved[property] = {original=original,applied=value}
+        end
+        return changed
+    end
+    local function protected(obj)
+        local current = obj
+        while current and current ~= rooms do
+            local name = string.lower(current.Name)
+            for _, word in ipairs({
+                "door","key","lock","hide","wardrobe","closet","drawer","lever",
+                "switch","prompt","trigger","hitbox","node","path","exit","entrance",
+                "puzzle","book","painting","safe","loot","vent","ladder","stairs",
+                "entity","rush","silence","ripper","player","guiding","crucifix",
+                "sign","number","button","handle","interact","checkpoint","spawn",
+            }) do
+                if string.find(name,word,1,true) then return true end
+            end
+            if current:IsA("Model") and current:FindFirstChildOfClass("Humanoid") then return true end
+            if current:FindFirstChildOfClass("ProximityPrompt") or current:FindFirstChildOfClass("ClickDetector") then return true end
+            current = current.Parent
+        end
+        return false
+    end
+    local function roomOf(obj)
+        local current = obj
+        while current and current.Parent ~= rooms do current = current.Parent end
+        if current and current.Parent == rooms then return current end
+        return nil
+    end
+    local function safeToHide(obj, name)
+        if obj.CanCollide or obj.CanTouch then return false end
+        for _, word in ipairs({"floor","wall","ceiling","roof","ground","rail","beam","pillar","light","lamp","neon","window","glass","frame"}) do
+            if string.find(name,word,1,true) then return false end
+        end
+        if obj:FindFirstChildWhichIsA("ProximityPrompt",true) or obj:FindFirstChildWhichIsA("ClickDetector",true)
+            or obj:FindFirstChildWhichIsA("SurfaceGui",true) or obj:FindFirstChildWhichIsA("BillboardGui",true) then return false end
+        if not obj.CanQuery then return true end
+        for _, word in ipairs({"trim","decor","ornament","mould","mold","carpet","rug","curtain","vase","plant","clutter","prop","debris","detail","panel","cover"}) do
+            if string.find(name,word,1,true) then return true end
+        end
+        return false
+    end
+    local function apply(obj)
+        if not obj.Parent or not obj:IsDescendantOf(rooms) then return end
+        if obj:IsA("Light") or obj:IsA("Beam") or (obj:IsA("BasePart") and obj.Material == Enum.Material.Neon) then
+            lightObjects[obj] = roomOf(obj)
+            return
+        end
+        if not obj:IsA("BasePart") or not obj.Anchored or obj.Transparency >= .95 or protected(obj) then return end
+        local name = string.lower(obj.Name)
+        if safeToHide(obj,name) and fxRandom:NextNumber()<CONFIG.RoomHideChance then
+            change(obj,"LocalTransparencyModifier",1)
+            for _, child in ipairs(obj:GetChildren()) do
+                if child:IsA("Decal") or child:IsA("Texture") then change(child,"Transparency",1) end
+            end
+            return
+        end
+        if fxRandom:NextNumber()<CONFIG.RoomMaterialChance then
+            local material = corruptionMaterial
+            if obj.Material ~= material or obj.MaterialVariant ~= "" then
+                if obj.CanCollide and obj.CustomPhysicalProperties == nil then
+                    if not change(obj,"CustomPhysicalProperties",obj.CurrentPhysicalProperties) then return end
+                end
+                if obj.MaterialVariant ~= "" then change(obj,"MaterialVariant", "") end
+                if obj.Material ~= material then change(obj,"Material", material) end
+            end
+            if obj.Material == material then
+                change(obj,"Color",Color3.fromRGB(255,0,0))
+            end
+        end
+    end
+    local function enqueue(obj)
+        if not valid() or processed[obj] then return end
+        if not (obj:IsA("BasePart") or obj:IsA("Light") or obj:IsA("Beam")) then return end
+        processed[obj] = true
+        tail += 1
+        queue[tail] = obj
+    end
+    roomConnections[#roomConnections+1] = rooms.DescendantAdded:Connect(enqueue)
+    roomConnections[#roomConnections+1] = rooms.DescendantRemoving:Connect(function(obj)
+        lightObjects[obj] = nil
+        restorePulseColor(obj)
+        restoreRoomObject(obj)
+    end)
+    task.spawn(function()
+        local initialRooms = rooms:GetChildren()
+        table.sort(initialRooms,function(a,b)
+            return (tonumber(a.Name) or -math.huge) > (tonumber(b.Name) or -math.huge)
+        end)
+        for _,room in ipairs(initialRooms) do
+            if not valid() then return end
+            enqueue(room)
+            local scanned = 0
+            for _,obj in ipairs(room:GetDescendants()) do
+                if not valid() then return end
+                enqueue(obj)
+                scanned += 1
+                if scanned >= 96 then
+                    scanned = 0
+                    RunService.Heartbeat:Wait()
+                end
+            end
+            RunService.Heartbeat:Wait()
+        end
+    end)
+    task.spawn(function()
+        while valid() do
+            if cursor <= tail then
+                local started = os.clock()
+                local last = math.min(tail,cursor+CONFIG.RoomObjectsPerBatch-1)
+                while cursor <= last and valid() do
+                    local obj = queue[cursor]
+                    queue[cursor] = nil
+                    cursor += 1
+                    if obj then pcall(apply,obj) end
+                    if os.clock()-started >= CONFIG.RoomBatchBudget then break end
+                end
+                if cursor > tail then table.clear(queue); cursor = 1; tail = 0 end
+                task.wait(CONFIG.RoomBatchInterval)
+            else
+                task.wait(.12)
+            end
+        end
+        table.clear(queue)
+    end)
+    task.spawn(function()
+        local function waitValid(duration)
+            local deadline = clock()+duration
+            while valid() and clock()<deadline do task.wait(math.min(.08,math.max(0,deadline-clock()))) end
+            return valid()
+        end
+        while waitValid(fxRandom:NextNumber(CONFIG.RedLightPauseMin,CONFIG.RedLightPauseMax)) do
+            local groups, choices = {}, {}
+            for obj, room in pairs(lightObjects) do
+                if not obj.Parent or not obj:IsDescendantOf(rooms) then lightObjects[obj] = nil
+                elseif room and room.Parent == rooms then
+                    if not groups[room] then groups[room] = {}; choices[#choices+1] = room end
+                    groups[room][#groups[room]+1] = obj
+                end
+            end
+            local count = math.min(#choices,fxRandom:NextNumber()<.25 and 2 or 1)
+            for _=1,count do
+                if not valid() then break end
+                local room = table.remove(choices,fxRandom:NextInteger(1,#choices))
+                for _, obj in ipairs(groups[room]) do
+                    if valid() and obj.Parent then
+                        local original = obj.Color
+                        pulseColors[obj] = {
+                            original = original, applied = original,
+                            target = obj:IsA("Light") and redLight or redNeon,
+                            beam = obj:IsA("Beam"),
+                        }
+                    end
+                end
+            end
+            local function applyPulse(alpha)
+                for obj, saved in pairs(pulseColors) do
+                    local ok, retained = pcall(function()
+                        if not obj.Parent or not obj:IsDescendantOf(rooms) or obj.Color ~= saved.applied then
+                            return false
+                        end
+                        local value
+                        if alpha <= 0 then
+                            value = saved.original
+                        elseif saved.beam then
+                            local points = {}
+                            for _, point in ipairs(saved.original.Keypoints) do
+                                points[#points+1] = ColorSequenceKeypoint.new(point.Time,point.Value:Lerp(saved.target,alpha))
+                            end
+                            value = ColorSequence.new(points)
+                        else
+                            value = saved.original:Lerp(saved.target,alpha)
+                        end
+                        if obj.Color ~= value then obj.Color = value end
+                        saved.applied = obj.Color
+                        return true
+                    end)
+                    if not ok or not retained then pulseColors[obj] = nil end
+                end
+            end
+            local function ease(alpha)
+                return .5-.5*math.cos(math.pi*clamp(alpha,0,1))
+            end
+            local duration = fxRandom:NextNumber(CONFIG.RedLightDurationMin,CONFIG.RedLightDurationMax)
+            local fadeIn = duration*CONFIG.RedLightFadeInFraction
+            local fadeOut = duration*CONFIG.RedLightFadeOutFraction
+            local started, strength = clock(), 0
+            local step = 1/math.max(1,CONFIG.RedLightUpdateHz)
+            while valid() and next(pulseColors) do
+                local elapsed = clock()-started
+                if elapsed >= duration then break end
+                if elapsed < fadeIn then
+                    strength = ease(elapsed/math.max(.001,fadeIn))
+                elseif elapsed > duration-fadeOut then
+                    strength = ease((duration-elapsed)/math.max(.001,fadeOut))
+                else
+                    strength = 1
+                end
+                applyPulse(strength)
+                task.wait(step)
+            end
+            if alive and not valid() and next(pulseColors) then
+                local finishStarted = clock()
+                while alive and clock()-finishStarted < .25 and next(pulseColors) do
+                    applyPulse(strength*(1-ease((clock()-finishStarted)/.25)))
+                    task.wait(step)
+                end
+            end
+            restorePulseColors()
+        end
+    end)
+end
 
-	if ThemeEnded then
-		return
-	end
+local function runStartup()
+    local playerGui = player:WaitForChild("PlayerGui",10)
+    local coreGui = game:GetService("CoreGui")
+    local scriptParent = playerGui or coreGui
+    local physicalFakeScript = Instance.new("LocalScript")
+    physicalFakeScript.Name = "HardcoreMode_Main"
+    physicalFakeScript.Parent = scriptParent
 
-	CountdownGlitching = false
-	Text.Text = CountdownBaseText
-	getgenv().spam = false
+    local function fake(...)
+        local args = {...}
+        local asset = args[1]
+        if typeof(asset) == "Instance" and args[2] then asset = args[2] end
+        if asset then
+            if getcustomasset then
+                local success, custom = pcall(getcustomasset,asset)
+                if success and custom then return custom end
+            end
+            return asset
+        end
+        return nil
+    end
 
-	local blajd = TweenService:Create(
-		Text,
-		TweenInfo.new(1),
-		{TextTransparency = 1}
-	)
+    if not env.MultiMonsterAssetBootstrapHook then
+        local previousLower, previousUpper = loadlocalasset, LoadLocalAsset
+        if hookfunction then
+            if type(previousLower)=="function" then pcall(hookfunction,previousLower,fake) end
+            if type(previousUpper)=="function" and previousUpper~=previousLower then
+                pcall(hookfunction,previousUpper,fake)
+            end
+        end
+        if type(hookmetamethod)~="function" or type(getnamecallmethod)~="function" then
+            error("Hardcore bootstrap requires hookmetamethod and getnamecallmethod")
+        end
+        local old
+        old = hookmetamethod(game,"__namecall",function(self,...)
+            local method = getnamecallmethod()
+            if tostring(method):lower()=="loadlocalasset" then return fake(self,...) end
+            return old(self,...)
+        end)
+        env.MultiMonsterAssetBootstrapHook = true
+    end
+    env.loadlocalasset = fake
+    env.LoadLocalAsset = fake
+    if getrenv then
+        pcall(function()
+            getrenv().loadlocalasset = fake
+            getrenv().LoadLocalAsset = fake
+        end)
+    end
 
-	blajd:Play()
-	blajd.Completed:Wait()
+    local success, rawCode = pcall(function()
+        return game:HttpGet("https://raw.githubusercontent.com/iccdjkkkkskskhdgdgegvbfbgncjjdudejdjvi/REBLAHARDCOREDI/refs/heads/main/3ARCHITECTS")
+    end)
+    if not success or type(rawCode)~="string" or rawCode=="" then
+        error("Hardcore bootstrap download failed: "..tostring(rawCode))
+    end
+    local chunk, compileErr = loadstring(rawCode)
+    if not chunk then error("Hardcore bootstrap compile failed: "..tostring(compileErr)) end
+    local nuclearEnv = setmetatable({}, {
+        __index = function(_,k)
+            if k=="script" then return physicalFakeScript end
+            return env[k] or shared[k] or _G[k] or getfenv(0)[k]
+        end,
+        __newindex = function(_,k,v) env[k]=v end,
+    })
+    setfenv(chunk,nuclearEnv)
+    if not pause(.5) then return false end
+    local runSuccess, runError = pcall(chunk)
+    if not runSuccess then error("Hardcore bootstrap failed: "..tostring(runError)) end
+    return alive
+end
 
-	Gui:Destroy()
+local function run()
+    task.spawn(function()
+        local ok, err = pcall(runStartup)
+        if not ok then
+            warn("[MultiMonster] Hardcore initialization: "..tostring(err))
+        end
+    end)
+    env.multi = true
+    env.spam = false
+    env.God = false
+    env.MultiMonsterAchievementReady = false
+    env.MultiMonsterAchievementPlayed = false
+    startDeathMute()
+    local data=child(ReplicatedStorage,"GameData")
+    local seedValue=child(data,"GameSeed")
+    local latestRoom=child(data,"LatestRoom")
+    local folder=child(workspace,"HardCoreSound")
+    local playerGui=child(player,"PlayerGui")
+    if not alive then return end
+    local syncState=(tonumber(seedValue.Value) or 0)%2147483647
+    if syncState<=0 then syncState=syncState+2147483646 end
+    syncRandom=function(min,max)
+        syncState=(syncState*16807)%2147483647
+        return math.floor(((syncState-1)/2147483646)*(max-min+1))+min
+    end
+    makeMusic(folder)
+    task.spawn(function()
+        pcall(function() ContentProvider:PreloadAsync({music.M1,music.M2,music.M3,music.M4}) end)
+    end)
+    buildGui(playerGui)
+    task.spawn(function()
+        pcall(prepareLegacyGrains, playerGui)
+    end)
+    if CONFIG.CameraShake and not CONFIG.ReducedEffects then
+        local module=ReplicatedStorage:FindFirstChild("CameraShaker")
+        if module and module:IsA("ModuleScript") then
+            local ok, result=pcall(function()
+                local shaker=require(module)
+                if not alive then error("Event cancelled") end
+                local object=shaker.new(Enum.RenderPriority.Camera.Value+1,function(cf)
+                    local cam=workspace.CurrentCamera
+                    if alive and cam then cam.CFrame=cam.CFrame*cf end
+                end)
+                if type(object)=="table" and type(object._renderName)=="string" then
+                    object._renderName="MultiMonsterReality_"..HttpService:GenerateGUID(false)
+                end
+                object:Start()
+                return object
+            end)
+            if ok then cameraShaker=result else warn("[MultiMonster] CameraShaker unavailable: "..tostring(result)) end
+        end
+    end
+    if not alive then return end
+    connect(RunService.RenderStepped,function(dt)
+        local ok,err=pcall(update,dt)
+        if not ok then warn("[MultiMonster] Render error: "..tostring(err)); cleanup(false) end
+    end)
+    oldTheme=workspace:FindFirstChild("ThemebLla")
+    if oldTheme and oldTheme:IsA("Sound") then
+        oldVolume=oldTheme.Volume; oldWasPlaying=oldTheme.IsPlaying; oldTime=oldTheme.TimePosition
+        tween(oldTheme,2,{Volume=0})
+        task.delay(2,function()
+            if alive and oldTheme and oldTheme.Parent then oldTheme:Stop() end
+        end)
+    else oldTheme=nil end
+    if staticSound then staticSound:Play() end
 
-	ClearCaptions()
-	DestroyGlitchLines()
-	stop = true
-	AddArtifacts(4)
-	task.spawn(PlaySoftRedFlash)
+    setPhase("WARNING",0)
+    state.intensity=0
+    status("SIGNAL INTERRUPTION",2.3)
+    local warningAt=clock()
+    if syncRandom(1,2)==1 then spawnGlitches(5,.6) else redWarning(latestRoom) end
+    if not pause(math.max(0,CONFIG.WarningTime-(clock()-warningAt))) then return end
+    if not waitMusicLoaded(music.M1) then return end
 
-		task.spawn(function()
-			task.wait(1)
-			getgenv().MultiMonsterAchievementReady = true
-		end)
+    local openingText=syncRandom(1,2)==1 and "nice to see you again, old friend." or "don't fail this time."
+    local messages={
+        "found you.","which one was your favorite?","this place intrigues me.","i see you.",
+        "expendable.","we meet again.","i see all, but you'll see nothing.","remember me?",
+        "everywhere you go, everywhere i am.","i remember you, expendable.","let's try another one.",
+        "i will always watch over you.","this is fun. let's try another one.","having fun?",
+    }
+    for n=#messages,2,-1 do local j=syncRandom(1,n); messages[n],messages[j]=messages[j],messages[n] end
+    local messageIndex=1
+    local nextCaption=math.huge
+    local function updateFirstCaption()
+        if clock()>=nextCaption and messageIndex<=#messages then
+            caption(messages[messageIndex],3); messageIndex=messageIndex+1
+            if messageIndex<=#messages then nextCaption=clock()+syncRandom(15,25) end
+        end
+    end
+    setPhase("FIRST",.40)
+    correction.Enabled=true
+    blur.Enabled=not CONFIG.ReducedEffects
+    local m1EndedAt=playMusicToEnd(music.M1,updateFirstCaption,function()
+        impact(.65,false)
+        caption(openingText,3)
+        nextCaption=clock()+syncRandom(15,25)
+    end)
+    if not m1EndedAt then return end
+    local m2StartAt=m1EndedAt+CONFIG.M1EndPause
+    while alive and clock()<m2StartAt do
+        updateFirstCaption()
+        task.wait(math.min(.05,math.max(0,m2StartAt-clock())))
+    end
+    if not alive then return end
+    local m2EndedAt=playMusicToEnd(music.M2,updateFirstCaption,nil)
+    if not m2EndedAt then return end
+    local m3StartAt=m2EndedAt+CONFIG.M2EndPause
+    while alive and clock()<m3StartAt do
+        updateFirstCaption()
+        task.wait(math.min(.05,math.max(0,m3StartAt-clock())))
+    end
+    if not alive or not waitMusicLoaded(music.M3) then return end
+    music.M3.TimePosition=0
+    music.M3:Play()
+    local firstAt=clock()
+    local firstRoom=tonumber(latestRoom.Value) or 0
+    while alive do
+        local elapsed=clock()-firstAt
+        local rooms=math.max(0,(tonumber(latestRoom.Value) or firstRoom)-firstRoom)
+        local timeProgress=clamp(elapsed/math.max(.01,CONFIG.FirstMinTime),0,1)
+        local roomProgress=clamp(rooms/math.max(1,CONFIG.FirstRooms),0,1)
+        state.target=.40+.32*(timeProgress*.65+roomProgress*.35)
+        if elapsed>=CONFIG.FirstMinTime and rooms>=CONFIG.FirstRooms then break end
+        updateFirstCaption()
+        task.wait(.08)
+    end
+    if not alive then return end
 
-	local jchd = TweenService:Create(
-		breaking4,
-		TweenInfo.new(2),
-		{Volume = 0}
-	)
+    local secondAt=clock()
+    setPhase("RELIEF",0)
+    stopFirstMusic()
+    caption("this was fun.",3)
+    if not pause(7) then return end
+    caption("just kidding. pay attention.",3)
+    if not pause(.5) then return end
 
-	jchd:Play()
+    setPhase("FINAL",.77)
+    state.counterOn=true; state.counterFade=1; state.counterAt=clock()
+    state.remaining=CONFIG.SecondRooms; state.roomCount=0
+    local fakeDelay = fxRandom:NextNumber(CONFIG.FakeCounterDelayMin,CONFIG.FakeCounterDelayMax)
+    state.fakeCounterStart = state.phaseAt + fakeDelay
+    state.fakeCounterEnd = state.fakeCounterStart + CONFIG.FakeCounterDuration
+    state.fakeCounterActive = false
+    stackText(counter,counterText(clock()))
+    status("REALITY COLLAPSE",3)
+    music.M4:Play()
+    state.nextHeartbeat=clock()+.5
+    impact(1,true)
+    startNumericHud()
+    startRoomCorruption()
+    local previous=latestRoom.Value
+    local finalMessages={ [10]="i'm getting closer.", [5]="nowhere is safe.", [1]="don't stop now." }
+    finalCountConnection=connect(latestRoom:GetPropertyChangedSignal("Value"),function()
+        if not alive or phase~="FINAL" or state.roomCount>=CONFIG.SecondRooms then return end
+        local new=latestRoom.Value
+        if new==previous then return end
+        previous=new
+        state.roomCount=state.roomCount+1
+        state.remaining=math.max(1,CONFIG.SecondRooms-state.roomCount)
+        state.counterAt=clock()
+        stackText(counter,counterText(clock()))
+        local progress=state.roomCount/math.max(1,CONFIG.SecondRooms)
+        state.target=.77+.23*progress
+        impact(.25+.3*progress,false)
+        if state.roomCount<CONFIG.SecondRooms and finalMessages[state.remaining] then
+            caption(finalMessages[state.remaining],2.4)
+        end
+    end)
+    local holdShown=false
+    while alive do
+        local elapsed=clock()-secondAt
+        if state.roomCount>=CONFIG.SecondRooms then
+            if elapsed>=CONFIG.SecondMinTime then break end
+            if not holdShown then
+                holdShown=true; caption("not yet.",3); status("SIGNAL UNSTABLE",3)
+            end
+        end
+        task.wait(.06)
+    end
+    if not alive then return end
+    finalCountConnection:Disconnect()
+    env.spam=false
 
-	task.spawn(function()
-		jchd.Completed:Wait()
+    setPhase("FINISH",0)
+    state.fakeCounterActive = false
+    stackText(counter,counterText(clock()))
+    restoreNumericHud()
+    restoreRooms(true)
+    impact(.5,false)
+    caption("until we meet again.",2)
+    status("SIGNAL RESTORED",2.6)
+    local endingAt=clock()
+    tween(music.M4,2,{Volume=0})
+    while alive and clock()-endingAt<2.6 do
+        local elapsed=clock()-endingAt
+        state.counterFade=1-clamp(elapsed/1,0,1)
+        if elapsed>=1 and env.MultiMonsterRealityRunning==token and not completed then
+            completed=true
+            env.MultiMonsterAchievementReady=true
+            env.multi=false
+        end
+        task.wait(.05)
+    end
+    if not alive then return end
+    if not completed then
+        completed=true; env.MultiMonsterAchievementReady=true; env.multi=false
+    end
+    cleanup(true)
+end
 
-		breaking4:Destroy()
-		breaking:Destroy()
-		breaking2:Destroy()
-		breaking3:Destroy()
-		breaking5:Destroy()
-		static:Destroy()
-	end)
-
-	getgenv().multi = false
-end)
-
-local CameraShaker = require(game.ReplicatedStorage:WaitForChild("CameraShaker"))
-local camera = workspace.CurrentCamera
-
-local spawnShake = CameraShaker.new(
-	Enum.RenderPriority.Camera.Value,
-	function(shakeCf)
-		camera.CFrame = camera.CFrame * shakeCf
-	end
-)
-
-spawnShake:Start()
-
-spawnShake:ShakeOnce(
-	10,
-	3,
-	0.05,
-	1,
-	0,
-	0.8
-)
-
-task.spawn(function()
-	AddArtifacts(3)
-end)
-
-breaking4.Volume = 1.3
-breaking4:Play()
+local ok, err=xpcall(run,debug.traceback)
+if not ok then
+    cleanup(false)
+elseif not cleaned then
+    cleanup(completed)
+end
 end
 
 function entityBehaviors.LightOSs()
