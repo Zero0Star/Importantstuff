@@ -13691,24 +13691,6 @@ for Index, Task in ipairs(Tasks) do
         Ready = false
     }
 
-    Checkbox.Activated:Connect(function()
-        if Closing or not Rows[Index].Ready then
-            return
-        end
-
-        Task.Enabled = not Task.Enabled
-
-        if Task.Enabled then
-            Checkmark.ImageTransparency = 1
-            Checkmark.Visible = true
-
-            PlayTween(Checkmark, 0.15, {
-                ImageTransparency = 0
-            })
-        else
-            Checkmark.Visible = false
-        end
-    end)
 end
 
 local CloseText = Instance.new("TextLabel")

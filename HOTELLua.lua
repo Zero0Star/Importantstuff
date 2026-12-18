@@ -26,6 +26,7 @@ local LIGHT_CYAN = Color3.fromRGB(160, 240, 240)
 local ORANGE_COLOR = Color3.fromRGB(255, 130, 30)
 
 local activeCyanLights = {}
+local processedLights = {}
 local spawnedEffectsList = {}
 local isEntityActive = true
 
@@ -71,14 +72,16 @@ local function ConfigureEffectModel(model)
     end
 end
 
-local function GetLightsInRoom(room)
-    local lights = {}
+local function GetFirstRoomLight(room)
+    if not room or not room.Parent then return nil end
     for _, obj in ipairs(room:GetDescendants()) do
-        if obj.Name == "LightStand" or obj.Name == "LightStandSingle" then
-            table.insert(lights, obj)
+        if (obj.Name == "LightStand" or obj.Name == "LightStandSingle")
+            and not processedLights[obj]
+            and (obj:IsA("BasePart") or (obj:IsA("Model") and obj:FindFirstChildWhichIsA("BasePart", true))) then
+            return obj
         end
     end
-    return lights
+    return nil
 end
 
 local function CreateSmallNativeFire(parent)
@@ -91,30 +94,29 @@ local function CreateSmallNativeFire(parent)
     return fire
 end
 
-local function ProcessRandomLight(room)
-    if not isEntityActive or not room then return end
-    local lights = GetLightsInRoom(room)
-    if #lights == 0 then return end
-
-    local randomLight = lights[math.random(1, #lights)]
-    table.insert(activeCyanLights, randomLight)
+local function ProcessFirstLight(room)
+    if not isEntityActive then return end
+    local selectedLight = GetFirstRoomLight(room)
+    if not selectedLight then return end
+    processedLights[selectedLight] = true
+    table.insert(activeCyanLights, selectedLight)
 
     if EffectModel then
         local spawnedEffect = EffectModel:Clone()
-        spawnedEffect.Parent = randomLight.Parent
-        
+        spawnedEffect.Parent = selectedLight.Parent
+
         EnsurePrimary(spawnedEffect)
         PrepareModel(spawnedEffect)
         ConfigureEffectModel(spawnedEffect)
-        
-        spawnedEffect:PivotTo(randomLight:GetPivot())
+
+        spawnedEffect:PivotTo(selectedLight:GetPivot())
         table.insert(spawnedEffectsList, spawnedEffect)
     end
 
-    local lightPart = randomLight:IsA("BasePart") and randomLight or randomLight:FindFirstChildWhichIsA("BasePart", true)
+    local lightPart = selectedLight:IsA("BasePart") and selectedLight or selectedLight:FindFirstChildWhichIsA("BasePart", true)
 
     local fireWorldCFrames = {}
-    local lightFixture = randomLight:FindFirstChild("LightFixture")
+    local lightFixture = selectedLight:FindFirstChild("LightFixture")
     if lightFixture then
         local neonMesh = lightFixture:FindFirstChild("Neon")
         if neonMesh then
@@ -129,14 +131,14 @@ local function ProcessRandomLight(room)
     local tweenInfo = TweenInfo.new(2.0, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
     local neonParts = {}
 
-    for _, obj in ipairs(randomLight:GetDescendants()) do
+    for _, obj in ipairs(selectedLight:GetDescendants()) do
         if obj:IsA("Light") then
             obj.Enabled = false
         elseif obj:IsA("BasePart") and obj.Material == Enum.Material.Neon then
             obj.Material = Enum.Material.Glass
             obj.Color = CYAN_COLOR
             table.insert(neonParts, obj)
-            
+
             TweenService:Create(obj, tweenInfo, {Color = DARK_CYAN}):Play()
         end
     end
@@ -165,8 +167,8 @@ local function ProcessRandomLight(room)
             chargeSound:Play()
 
             local tweenIn = TweenService:Create(
-                pointLight, 
-                TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), 
+                pointLight,
+                TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
                 {Brightness = 4}
             )
             tweenIn:Play()
@@ -175,8 +177,8 @@ local function ProcessRandomLight(room)
             task.wait(0.5)
 
             local tweenOut = TweenService:Create(
-                pointLight, 
-                TweenInfo.new(0.2, Enum.EasingStyle.Sine, Enum.EasingDirection.In), 
+                pointLight,
+                TweenInfo.new(0.2, Enum.EasingStyle.Sine, Enum.EasingDirection.In),
                 {Brightness = 0}
             )
             tweenOut:Play()
@@ -270,7 +272,7 @@ local function ProcessRandomLight(room)
                 soundEmitter:Destroy()
             end
 
-            local idx = table.find(activeCyanLights, randomLight)
+            local idx = table.find(activeCyanLights, selectedLight)
             if idx then
                 table.remove(activeCyanLights, idx)
             end
@@ -281,16 +283,12 @@ end
 local gameData = ReplicatedStorage:WaitForChild("GameData")
 local latestRoom = gameData:WaitForChild("LatestRoom")
 latestRoom.Changed:Wait()
-
--- F1/F2/F3 是 HardCoreSound 中的原始 Sound；不会克隆、改名或销毁。
--- 使用音量和 PlaybackSpeed 的 Studio 属性值，避免覆盖预设。
 local function GetHardCoreSound(name)
     local folder = workspace:FindFirstChild("HardCoreSound")
     local sound = folder and folder:FindFirstChild(name)
     if sound and sound:IsA("Sound") then
         return sound
     end
-    warn("[Frostbite]: Workspace.HardCoreSound 缺少 Sound: " .. name)
     return nil
 end
 
@@ -319,17 +317,14 @@ end
 local Phase1Sound = GetHardCoreSound("F1")
 local Phase2Sound = GetHardCoreSound("F2")
 PlayHardCoreSound(Phase1Sound, true)
-
--- 仅替换 Frostbite 实体模型，原版灯具装饰模型 11864783283 不变。
 local modelTemplate
 local modelLoaded, loadedObjects = pcall(function()
-    return game:GetObjects("rbxassetid://83840759413024")
+    return game:GetObjects("rbxassetid://105966406153003")
 end)
 if modelLoaded and loadedObjects then
     modelTemplate = loadedObjects[1]
 end
 if not modelTemplate or not modelTemplate:IsA("Model") then
-    warn("[Frostbite]: 无法加载 Frostbite 模型 83840759413024（需要 Model 类型），已停止。")
     StopHardCoreSound(Phase1Sound)
     getgenv().FrostbiteHere = false
     return
@@ -404,7 +399,7 @@ local function CreateColdBarUI()
     outerBar.Size = UDim2.new(1, 0, 0.3, 0)
     outerBar.ZIndex = 0
     outerBar.Parent = frostbar
-    
+
     local stroke = Instance.new("UIStroke")
     stroke.Color = Color3.fromRGB(134, 202, 250)
     stroke.Thickness = 4
@@ -524,19 +519,10 @@ local function IsNearWarmSource(character)
     return false
 end
 
-local attackWaves = math.random(5, 7)
-local phase2StartWave
-
-if attackWaves == 5 then
-    phase2StartWave = 4
-elseif attackWaves == 6 then
-    phase2StartWave = math.random(1, 100) <= 45 and 5 or 4
-elseif attackWaves == 7 then
-    phase2StartWave = math.random(1, 100) <= 25 and 6 or 5
-end
-
+local attackWaves = 7
+local phase2StartWave = 5
 local isPhase2 = false
-local currentWave = 1
+local currentWave = 0
 
 local coldGui, coldContainer, fillBar = CreateColdBarUI()
 local currentColdValue = 1
@@ -876,79 +862,62 @@ end)
 local processedRooms = {}
 
 local function ProcessEntityRoom(room)
-    if not room or processedRooms[room] then
+    if not room or processedRooms[room] or not attacking or not s or not s.Parent then
+        return
+    end
+
+    if currentWave >= attackWaves then
+        attacking = false
         return
     end
 
     processedRooms[room] = true
-
-    ProcessRandomLight(room)
-    MoveToRoom(room)
+    currentWave += 1
 
     if currentWave >= phase2StartWave and not isPhase2 then
         isPhase2 = true
-
         StopHardCoreSound(Phase1Sound)
         PlayHardCoreSound(Phase2Sound, true)
     end
-end
 
-local firstRoom = GetCurrentHighestRoom()
-
-if firstRoom then
-    local entrance = firstRoom:FindFirstChild("RoomEntrance")
-
-    if entrance then
-        s:PivotTo(
-            entrance.CFrame * CFrame.new(0, 0, -15)
-        )
-    else
-        s:PivotTo(firstRoom:GetPivot())
-    end
-
-    ProcessEntityRoom(firstRoom)
-end
-
-local roomConnection
-
-roomConnection = latestRoom.Changed:Connect(function()
-    if not attacking or not s or not s.Parent then
-        return
-    end
-
-    if currentWave >= attackWaves then
-        attacking = false
-        return
-    end
-
-    currentWave += 1
-
-    local rooms = workspace:FindFirstChild("CurrentRooms")
-    if not rooms then return end
-
-    task.spawn(function()
-        local room = rooms:WaitForChild(
-            tostring(latestRoom.Value),
-            2
-        )
-
-        if not room or not attacking then
-            return
+    if currentWave == 1 then
+        local entrance = room:FindFirstChild("RoomEntrance")
+        if entrance then
+            s:PivotTo(entrance.CFrame * CFrame.new(0, 0, -15))
+        else
+            s:PivotTo(room:GetPivot())
         end
+    end
 
-        room:WaitForChild("RoomEntrance", 2)
-        room:WaitForChild("RoomExit", 2)
+    ProcessFirstLight(room)
+    MoveToRoom(room)
+end
 
-        ProcessEntityRoom(room)
-    end)
+local roomQueue = {}
+local roomConnection = latestRoom.Changed:Connect(function()
+    if attacking and s and s.Parent then
+        table.insert(roomQueue, tostring(latestRoom.Value))
+    end
 end)
 
-while attacking and s and s.Parent do
-    task.wait(0.1)
+table.insert(roomQueue, 1, tostring(latestRoom.Value))
 
-    if currentWave >= attackWaves then
-        attacking = false
-        break
+while attacking and s and s.Parent do
+    local roomName = table.remove(roomQueue, 1)
+    if roomName then
+        local rooms = workspace:FindFirstChild("CurrentRooms")
+        local room = rooms and (rooms:FindFirstChild(roomName) or rooms:WaitForChild(roomName, 2))
+        if room and not processedRooms[room] and attacking and s and s.Parent then
+            if currentWave >= attackWaves then
+                attacking = false
+            else
+                room:WaitForChild("RoomEntrance", 2)
+                room:WaitForChild("RoomExit", 2)
+                ProcessEntityRoom(room)
+            end
+        end
+    else
+        task.wait(0.1)
     end
 end
 
@@ -975,6 +944,7 @@ for _, effect in ipairs(spawnedEffectsList) do
 end
 table.clear(spawnedEffectsList)
 table.clear(activeCyanLights)
+table.clear(processedLights)
 
 if coldContainer then
     TweenService:Create(coldContainer, TweenInfo.new(1.5), {GroupTransparency = 1}):Play()
@@ -1017,84 +987,6 @@ cac.Parent = workspace
 cac.PlaybackSpeed = 0.7
 cac:Play()
 Debris:AddItem(cac, 3.6)
-end
-
-function entityBehaviors.HATREDJN()
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-
-local targetPlayerName = "QWQ75321"
-local modelId = 81410369891419
-
-local targetPlayer = Players:WaitForChild(targetPlayerName)
-
-local objects = game:GetObjects("rbxassetid://" .. modelId)
-local halo = objects[1]
-
-if not halo then
-	return
-end
-
-halo.Parent = workspace
-
-local parts = {}
-
-if halo:IsA("BasePart") then
-	table.insert(parts, halo)
-else
-	for _,v in ipairs(halo:GetDescendants()) do
-		if v:IsA("BasePart") then
-			table.insert(parts, v)
-		end
-	end
-end
-
-if #parts == 0 then
-	halo:Destroy()
-	return
-end
-
-for _,v in ipairs(parts) do
-	v.Anchored = true
-	v.CanCollide = false
-	v.CanTouch = false
-	v.CanQuery = false
-end
-
-local mainPart = parts[1]
-
-local smoothCF = mainPart.CFrame
-local angle = 0
-local rotateSpeed = math.rad(120)
-
-local offset = CFrame.new(0,0,4)
-
-RunService.RenderStepped:Connect(function(dt)
-
-	local character = targetPlayer.Character
-	local head = character and character:FindFirstChild("Head")
-
-	if not head then
-		return
-	end
-
-	angle += rotateSpeed * dt
-
-	local headCF = head.CFrame
-
-	local targetCF =
-		headCF
-		* offset
-		* CFrame.Angles(0, angle, 0)
-
-	smoothCF = smoothCF:Lerp(targetCF, math.clamp(dt * 8,0,1))
-
-	local moveCF = smoothCF * mainPart.CFrame:Inverse()
-
-	for _,v in ipairs(parts) do
-		v.CFrame = moveCF * v.CFrame
-	end
-end)
 end
 
 function entityBehaviors.CURXT()
@@ -14831,7 +14723,6 @@ while not initialCharacter or not initialCharacter.Parent do
     initialCharacter = player.Character
 end
 if env.MultiMonsterRealityRunning then
-    warn("[MultiMonster] Already running; cancel it before restarting.")
     return
 end
 
