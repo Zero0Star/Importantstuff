@@ -14649,7 +14649,7 @@ if not game:IsLoaded() then
 end
 
 local CONFIG = {
-    DeathMuteDuration = 14,
+    DeathMuteDuration = 24,
     ReducedEffects = false,
     GlitchSpeed = 4,
     GrainRefreshHz = 200,
@@ -14662,8 +14662,8 @@ local CONFIG = {
     FakeCounterDuration = 40,
     FakeCounterDelayMin = 8,
     FakeCounterDelayMax = 30,
-    FakeCounterShakeHz = 40,
-    FakeCounterShakePixels = 5,
+    FakeCounterShakeHz = 120,
+    FakeCounterShakePixels = 2,
     FakeCounterRecoveryTime = .55,
     RoomMaterialChance = 0.82,
     RoomHideChance = 0.60,
@@ -14723,6 +14723,7 @@ while not initialCharacter or not initialCharacter.Parent do
     initialCharacter = player.Character
 end
 if env.MultiMonsterRealityRunning then
+    warn("[MultiMonster] Already running; cancel it before restarting.")
     return
 end
 
@@ -14921,7 +14922,7 @@ local function startDeathMute()
         if healthConnection then healthConnection:Disconnect() end
         if diedConnection then diedConnection:Disconnect() end
         activeHumanoid = humanoid
-        zeroSeen = false
+        zeroSeen = humanoid.Health <= 0
         local function healthChanged(health)
             if not alive or activeHumanoid ~= humanoid then return end
             if health <= 0 then death() else zeroSeen = false end
@@ -15654,11 +15655,11 @@ local function update(dt)
             ghost.Text="SIGNAL ERROR"
         end
     end
-    ghost.TextTransparency=1-clamp((state.ghostUntil-now)*.5,0,.43)
+    ghost.TextTransparency=now<state.ghostUntil and .57 or 1
     local ea=clamp(math.min((eyeUntil-now)*.6,(now-(eyeUntil-1.7))*1.7),0,.40)
     eyeStroke.Transparency=1-ea; pupil.BackgroundTransparency=1-ea*.6
     local subLeft=state.subtitleUntil-now
-    local sa=clamp(math.min((now-state.subtitleAt)*5,subLeft*3),0,1)
+    local sa=subLeft>0 and 1 or 0
     local fakeActive = phase=="FINAL" and now>=state.fakeCounterStart and now<state.fakeCounterEnd
     if state.fakeCounterActive ~= fakeActive then
         state.fakeCounterActive = fakeActive
@@ -15698,9 +15699,9 @@ local function update(dt)
             local x = math.sin(tick*2.31)*CONFIG.FakeCounterShakePixels
             local y = math.cos(tick*3.17)*CONFIG.FakeCounterShakePixels*.6
             position = counterBasePosition + UDim2.fromOffset(math.round(x),math.round(y))
-            rotation = math.sin(tick*1.93)*1.8
-            scale = 1+.035*math.sin(tick*2.7)
-            fringe = 4+math.abs(math.sin(tick*1.71))*3
+            rotation = math.sin(tick*1.93)*.6
+            scale = 1+.012*math.sin(tick*2.7)
+            fringe = 2+math.abs(math.sin(tick*1.71))*1
         end
     elseif recovering then
         local p = clamp(recoveryAge/CONFIG.FakeCounterRecoveryTime,0,1)
@@ -16273,6 +16274,7 @@ end
 
 local ok, err=xpcall(run,debug.traceback)
 if not ok then
+    warn("[MultiMonster Reality Corruption] "..tostring(err))
     cleanup(false)
 elseif not cleaned then
     cleanup(completed)
