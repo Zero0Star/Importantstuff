@@ -13503,7 +13503,7 @@ local Tasks = {
     {Image = "rbxassetid://76688893791245", Enabled = false},
     {Image = "rbxassetid://131309286925387", Enabled = false},
     {Image = "rbxassetid://79286061701505", Enabled = false},
-    {Image = "rbxassetid://113790968239689", Enabled = false},
+    {Image = "rbxassetid://113790968239689", Enabled = true},
     {Image = "rbxassetid://83339665964109", Enabled = false},
     {Image = "rbxassetid://91964921876786", Enabled = false},
     {Image = "rbxassetid://97946451504527", Enabled = false},
