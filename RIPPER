@@ -1084,6 +1084,42 @@ local function v32(pos)
     end
 end
 
+local function killVisibleOthers()
+    local pos = v2()
+    if not pos then return end
+    local ownCharacter = player.Character
+    local checked = {}
+    local overlap = OverlapParams.new()
+    overlap.FilterDescendantsInstances = ownCharacter and {ripper, ownCharacter} or {ripper}
+    local params = RaycastParams.new()
+    params.FilterDescendantsInstances = {ripper}
+    for _, part in ipairs(workspace:GetPartBoundsInRadius(pos, 50, overlap)) do
+        local model = part.Parent
+        while model and model ~= workspace do
+            if model:IsA("Model") then
+                local humanoid = model:FindFirstChildOfClass("Humanoid")
+                if humanoid then
+                    if model ~= ownCharacter and humanoid.Health > 0 and not checked[humanoid] then
+                        local direction = part.Position - pos
+                        if direction.Magnitude > 0.001 and direction.Magnitude <= 50 then
+                            local hit = workspace:Raycast(pos, direction, params)
+                            local entry = v20(pos, direction.Unit, part)
+                            if (hit and hit.Instance:IsDescendantOf(model))
+                                or (entry and entry <= direction.Magnitude + 0.01
+                                and (not hit or hit.Distance > entry + 0.02)) then
+                                checked[humanoid] = true
+                                humanoid.Health = 0
+                            end
+                        end
+                    end
+                    break
+                end
+            end
+            model = model.Parent
+        end
+    end
+end
+
 local function v29()
     local start = os.clock()
     local mark = v2()
@@ -1112,6 +1148,7 @@ local function v29()
         local root = v1()
         if remaining <= 0 or not root then break end
         local pos = v2()
+        killVisibleOthers()
         if remaining <= 5 then
             if v21(player.Character,root) then
                 return v24(ripper,player.Character,pos)
