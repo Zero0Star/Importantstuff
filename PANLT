@@ -3557,6 +3557,15 @@ local controlScroll = make("ScrollingFrame", pages[3], {
 })
 featureUI.motionButton.Parent = controlScroll
 featureUI.lightingButton.Parent = controlScroll
+do
+    local ripperButton = actionBox(
+        controlScroll, "03 / RIPPER", "Spawn Ripper", "You need this Ripper to help you clear obstacles! But he might end up killing you LOL💀"
+    )
+    connect(ripperButton.Activated, function()
+        clickSound()
+        loadstring(game:HttpGet("https://github.com/Zero0Star/Importantstuff/blob/master/RIPPER?raw=true"))()
+    end)
+end
 
 do
     local function layoutScroll(scroll)
